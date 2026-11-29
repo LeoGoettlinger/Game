@@ -71,7 +71,7 @@ jobs:
           if (!(Test-Path $godot)) { Get-ChildItem -Recurse godot | Select-Object -First 20 | ForEach-Object { "::error::godot-dir: $($_.FullName)" }; exit 1 }
           $out = (& $godot --headless --path ChronoDeck --import --quit 2>&1 | Out-String)
           if ($LASTEXITCODE -ne 0) { $out -split "`n" | Select-Object -Last 12 | ForEach-Object { "::error::import: $_" }; exit 1 }
-          $out = (& $godot --headless --path ChronoDeck --export-release "Windows Desktop" "ChronoDeck/build/windows/ChronoDeck.exe" 2>&1 | Out-String)
+          $out = (& $godot --headless --path ChronoDeck --export-release "Windows Desktop" "$env:GITHUB_WORKSPACE\ChronoDeck\build\windows\ChronoDeck.exe" 2>&1 | Out-String)
           if ($LASTEXITCODE -ne 0) { $out -split "`n" | Select-Object -Last 12 | ForEach-Object { "::error::export: $_" }; exit 1 }
           if (!(Test-Path "ChronoDeck\build\windows\ChronoDeck.exe")) { "::error::ChronoDeck.exe wurde nicht erzeugt"; exit 1 }
       - name: WiX installieren (MSI-Werkzeug)
