@@ -66,8 +66,10 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path ChronoDeck\build\windows | Out-Null
-          .\godot\Godot_v${env:GODOT_VERSION}-stable_win64.exe --headless --path ChronoDeck --import --quit
-          .\godot\Godot_v${env:GODOT_VERSION}-stable_win64.exe --headless --path ChronoDeck --export-release "Windows Desktop" ChronoDeck/build/windows/ChronoDeck.exe
+          .\godot\Godot_v${env:GODOT_VERSION}-stable_win64.exe --headless --path ChronoDeck --import --quit *> import.log
+          if ($LASTEXITCODE -ne 0) { Get-Content import.log -Tail 12 | ForEach-Object { "::error::$_" }; exit 1 }
+          .\godot\Godot_v${env:GODOT_VERSION}-stable_win64.exe --headless --path ChronoDeck --export-release "Windows Desktop" ChronoDeck/build/windows/ChronoDeck.exe *> export.log
+          if ($LASTEXITCODE -ne 0) { Get-Content export.log -Tail 12 | ForEach-Object { "::error::$_" }; exit 1 }
       - name: WiX installieren (MSI-Werkzeug)
         shell: pwsh
         run: dotnet tool install --global wix
@@ -111,8 +113,11 @@ jobs:
       - name: Export (Release, universal)
         run: |
           mkdir -p ChronoDeck/build/macos
-          "./Godot.app/Contents/MacOS/Godot" --headless --path ChronoDeck --import --quit || "./Godot.app/Contents/MacOS/Godot" --headless --path ChronoDeck --import
-          "./Godot.app/Contents/MacOS/Godot" --headless --path ChronoDeck --export-release "macOS" ChronoDeck/build/macos/ChronoDeck.app
+          set +e
+          "./Godot.app/Contents/MacOS/Godot" --headless --path ChronoDeck --import --quit > import.log 2>&1
+          if [ $? -ne 0 ]; then tail -12 import.log | sed 's/^/::error::/'; exit 1; fi
+          "./Godot.app/Contents/MacOS/Godot" --headless --path ChronoDeck --export-release "macOS" ChronoDeck/build/macos/ChronoDeck.app > export.log 2>&1
+          if [ $? -ne 0 ]; then tail -12 export.log | sed 's/^/::error::/'; exit 1; fi
       - name: DMG erstellen
         run: |
           hdiutil create -volname "ChronoDeck" -srcfolder ChronoDeck/build/macos/ChronoDeck.app -ov -format UDZO "ChronoDeck/build/macos/ChronoDeck-${GAME_VERSION}.dmg"
@@ -143,8 +148,11 @@ jobs:
       - name: Export (Release, Linux/X11)
         run: |
           mkdir -p ChronoDeck/build/linux
-          ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit
-          ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --export-release "Linux/X11" ChronoDeck/build/linux/ChronoDeck.x86_64
+          set +e
+          ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit > import.log 2>&1
+          if [ $? -ne 0 ]; then tail -12 import.log | sed 's/^/::error::/'; exit 1; fi
+          ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --export-release "Linux/X11" ChronoDeck/build/linux/ChronoDeck.x86_64 > export.log 2>&1
+          if [ $? -ne 0 ]; then tail -12 export.log | sed 's/^/::error::/'; exit 1; fi
           chmod +x ChronoDeck/build/linux/ChronoDeck.x86_64
       - name: AppImage bauen
         run: |
