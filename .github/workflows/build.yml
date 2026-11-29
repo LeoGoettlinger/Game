@@ -77,7 +77,7 @@ jobs:
       - name: WiX installieren (MSI-Werkzeug)
         shell: pwsh
         run: |
-          $out = (dotnet tool install --global wix 2>&1 | Out-String)
+          $out = (dotnet tool install --global wix --version 5.0.2 2>&1 | Out-String)
           if ($LASTEXITCODE -ne 0) { $out -split "`n" | Select-Object -Last 10 | ForEach-Object { "::error::wix-install: $_" }; exit 1 }
       - name: MSI bauen
         shell: pwsh
