@@ -1,0 +1,42 @@
+name: Tests
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.3"
+
+jobs:
+  test:
+    name: Headless Test-Suite (godot --headless)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JSON- und Asset-Validierung (Python)
+        run: python3 .github/scripts/validate_data.py
+
+      - name: Cache Godot Engine
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: .godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Godot ${{ env.GODOT_VERSION }} herunterladen
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .godot-cache
+          curl -fSL --retry 3 -o .godot-cache/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          cd .godot-cache && unzip -oq godot.zip && rm godot.zip && chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
+
+      - name: Import-Check (Projekt lädt fehlerfrei)
+        run: ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit
+
+      - name: Headless Tests ausführen
+        run: ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd

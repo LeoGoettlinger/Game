@@ -1,0 +1,85 @@
+{
+  "clockwork_imp": {
+    "name": "Uhrwerk-Kobold", "sprite": "clockwork_imp", "tier": "normal",
+    "max_hp": 26, "ai": "cycle", "gold": [8, 14], "shards": 1,
+    "moves": [
+      {"name": "Kratzen", "effects": [{"kind": "damage", "amount": 6}]},
+      {"name": "Zahnradwurf", "effects": [{"kind": "damage", "amount": 9}]}
+    ]
+  },
+  "rust_golem": {
+    "name": "Rostgolem", "sprite": "rust_golem", "tier": "normal",
+    "max_hp": 42, "ai": "cycle", "gold": [10, 16], "shards": 1,
+    "moves": [
+      {"name": "Hammerschlag", "effects": [{"kind": "damage", "amount": 10}]},
+      {"name": "Panzerung", "effects": [{"kind": "block", "amount": 9}]}
+    ]
+  },
+  "void_wraith": {
+    "name": "Leerengeist", "sprite": "void_wraith", "tier": "normal",
+    "max_hp": 24, "ai": "cycle", "gold": [9, 15], "shards": 1,
+    "moves": [
+      {"name": "Leerenblitz", "effects": [{"kind": "damage", "amount": 8}]},
+      {"name": "Schwächende Berührung", "effects": [{"kind": "damage", "amount": 4}, {"kind": "status", "target": "player", "status": "weak", "amount": 2}]}
+    ]
+  },
+  "gear_knight": {
+    "name": "Zahnrad-Ritter", "sprite": "gear_knight", "tier": "normal",
+    "max_hp": 34, "ai": "cycle", "gold": [11, 17], "shards": 1,
+    "moves": [
+      {"name": "Klingenschliff", "effects": [{"kind": "damage", "amount": 7}]},
+      {"name": "Schildhaltung", "effects": [{"kind": "block", "amount": 11}]}
+    ]
+  },
+  "tick_spider": {
+    "name": "Ticken-Spinne", "sprite": "tick_spider", "tier": "normal",
+    "max_hp": 22, "ai": "cycle", "gold": [7, 13], "shards": 1,
+    "moves": [
+      {"name": "Giftbiss", "effects": [{"kind": "damage", "amount": 4}, {"kind": "status", "target": "player", "status": "poison", "amount": 3}]},
+      {"name": "Schneller Biss", "effects": [{"kind": "damage", "amount": 6}]}
+    ]
+  },
+  "chrono_eye": {
+    "name": "Chrono-Auge", "sprite": "chrono_eye", "tier": "normal",
+    "max_hp": 30, "ai": "random", "gold": [10, 16], "shards": 1,
+    "moves": [
+      {"name": "Zeitstrahl", "effects": [{"kind": "damage", "amount": 8}]},
+      {"name": "Blenden", "effects": [{"kind": "damage", "amount": 5}, {"kind": "status", "target": "player", "status": "weak", "amount": 1}]}
+    ]
+  },
+  "paradox_knight": {
+    "name": "Paradox-Ritter", "sprite": "paradox_knight", "tier": "elite",
+    "max_hp": 58, "ai": "cycle", "gold": [35, 45], "shards": 2,
+    "moves": [
+      {"name": "Unschärfeschnitt", "effects": [{"kind": "damage", "amount": 11}]},
+      {"name": "Paradox-Wache", "effects": [{"kind": "block", "amount": 13}]},
+      {"name": "Doppelschnitt", "effects": [{"kind": "damage", "amount": 6}, {"kind": "damage", "amount": 6}]}
+    ]
+  },
+  "void_serpent": {
+    "name": "Leeren-Schlange", "sprite": "void_serpent", "tier": "elite",
+    "max_hp": 48, "ai": "cycle", "gold": [32, 42], "shards": 2,
+    "moves": [
+      {"name": "Giftklaue", "effects": [{"kind": "damage", "amount": 7}, {"kind": "status", "target": "player", "status": "poison", "amount": 4}]},
+      {"name": "Hautwechsel", "effects": [{"kind": "block", "amount": 11}, {"kind": "heal", "amount": 6}]}
+    ]
+  },
+  "time_warden": {
+    "name": "Zeitwächter", "sprite": "time_warden", "tier": "elite",
+    "max_hp": 62, "ai": "cycle", "gold": [38, 50], "shards": 2,
+    "moves": [
+      {"name": "Zahnradbarrage", "effects": [{"kind": "damage", "amount": 4}, {"kind": "damage", "amount": 4}, {"kind": "damage", "amount": 4}]},
+      {"name": "Zeitfrost", "effects": [{"kind": "status", "target": "player", "status": "weak", "amount": 2}, {"kind": "block", "amount": 8}]}
+    ]
+  },
+  "chronos_warden": {
+    "name": "Der Chrono-Wächter", "sprite": "chronos_warden", "tier": "boss",
+    "max_hp": 150, "ai": "cycle", "gold": [150, 200], "shards": 5,
+    "moves": [
+      {"name": "Chrono-Wucht", "effects": [{"kind": "damage", "amount": 14}]},
+      {"name": "Zeitentzug", "effects": [{"kind": "damage", "amount": 8}, {"kind": "heal", "amount": 10}]},
+      {"name": "Rasende Spirale", "effects": [{"kind": "status", "target": "self", "status": "strength", "amount": 2}]},
+      {"name": "Stille Stunde", "effects": [{"kind": "status", "target": "player", "status": "weak", "amount": 2}, {"kind": "damage", "amount": 8}]}
+    ]
+  }
+}

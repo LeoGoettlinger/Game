@@ -1,0 +1,10 @@
+{
+  "trees": [
+    {"id": "vitality", "name": "Vitalität", "icon": "hp", "desc": "+5 maximale LP pro Stufe.", "max_level": 3, "costs": [2, 3, 4]},
+    {"id": "watchmaker", "name": "Uhrenmacher", "icon": "fragment", "desc": "+1 Fragment zu Beginn jedes Laufes pro Stufe.", "max_level": 2, "costs": [3, 4]},
+    {"id": "deep_pockets", "name": "Tiefe Taschen", "icon": "gold", "desc": "+15 Startgold pro Stufe.", "max_level": 3, "costs": [2, 3, 4]},
+    {"id": "sharpened_steel", "name": "Geschliffener Stahl", "icon": "sword", "desc": "+1 Angriffsschaden pro Stufe.", "max_level": 3, "costs": [2, 3, 4]},
+    {"id": "vestments", "name": "Verstärkte Gewänder", "icon": "shield", "desc": "+2 Block zu Kampfbeginn pro Stufe.", "max_level": 2, "costs": [3, 4]},
+    {"id": "scholar", "name": "Gelehrter", "icon": "scroll", "desc": "Kartenbelohnungen zeigen 4 statt 3 Karten.", "max_level": 1, "costs": [5]}
+  ]
+}

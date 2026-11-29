@@ -1,0 +1,50 @@
+{
+  "chronos_watch": {
+    "name": "Chrono-Uhr", "icon": "rewind", "desc": "Das erste Zurückspulen in jedem Kampf kostet 0 Fragmente.",
+    "tags": ["rewind"]
+  },
+  "gear_heart": {
+    "name": "Zahnradherz", "icon": "gear", "desc": "Erhalte zu Beginn jeder Runde 2 Block.",
+    "hooks": {"block_per_turn": 2}
+  },
+  "blood_gear": {
+    "name": "Blutrad", "icon": "hp", "desc": "Heile 2 LP, wann immer ein Gegner stirbt.",
+    "hooks": {"heal_on_kill": 2}
+  },
+  "void_lens": {
+    "name": "Leerenlinse", "icon": "eye", "desc": "+25% Schaden gegen verletzliche Gegner.",
+    "hooks": {"dmg_vs_vulnerable": 0.25}
+  },
+  "hourglass_shard": {
+    "name": "Sanduhr-Splitter", "icon": "fragment", "desc": "Erhalte zu Kampfbeginn 1 zusätzliches Fragment.",
+    "hooks": {"fragment_on_combat_start": 1}
+  },
+  "silver_edge": {
+    "name": "Silberkante", "icon": "sword", "desc": "Alle Angriffe fügen +2 Schaden zu.",
+    "hooks": {"flat_attack_bonus": 2}
+  },
+  "storm_battery": {
+    "name": "Sturmbatterie", "icon": "energy", "desc": "Erhalte dauerhaft +1 maximale Energie.",
+    "hooks": {"max_energy_bonus": 1}
+  },
+  "ancient_gear": {
+    "name": "Urzahnrad", "icon": "spiral", "desc": "Erhalte 1 Fragment, wann immer du eine Karte erschöpfst.",
+    "hooks": {"fragment_on_exhaust": 1}
+  },
+  "gilded_core": {
+    "name": "Vergoldeter Kern", "icon": "gold", "desc": "+25% Gold aus Kämpfen.",
+    "hooks": {"gold_bonus": 0.25}
+  },
+  "phoenix_feather": {
+    "name": "Phönix-Feder", "icon": "flame", "desc": "Einmal pro Lauf überlebst du tödlichen Schaden mit 1 LP.",
+    "hooks": {"revive_once": 1}
+  },
+  "chrono_core": {
+    "name": "Chrono-Kern", "icon": "crown", "desc": "Elite- und Bosskämpfe beginnen mit +1 Fragment.",
+    "hooks": {"fragment_on_elite_start": 1}
+  },
+  "gamblers_token": {
+    "name": "Spielermarke", "icon": "gem", "desc": "Ziehe in der ersten Runde jedes Kampfes 1 zusätzliche Karte.",
+    "hooks": {"draw_turn1_bonus": 1}
+  }
+}
