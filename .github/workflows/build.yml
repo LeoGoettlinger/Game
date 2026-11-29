@@ -61,7 +61,9 @@ jobs:
           Expand-Archive -Force templates.tpz -DestinationPath templates
           $dest = "$env:APPDATA\Godot\export_templates\${env:GODOT_VERSION}.stable"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
-          Copy-Item -Recurse templates\templates\* $dest
+          $tdir = Split-Path -Parent (Get-ChildItem -Recurse -Filter "windows_release_x86_64.exe" templates | Select-Object -First 1).FullName
+          Copy-Item -Recurse "$tdir\*" $dest
+          Write-Output "Templates:"; Get-ChildItem $dest | ForEach-Object { Write-Output "::error::template: $($_.Name)" }
       - name: Export (Release)
         shell: pwsh
         run: |
@@ -109,7 +111,10 @@ jobs:
           unzip -oq templates.tpz -d templates
           dest="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$dest"
-          cp -R templates/templates/* "$dest/"
+          tdir=$(dirname "$(find templates -name 'macos.zip' | head -1)")
+          cp -R "$tdir"/* "$dest/"
+          ls "$dest" | head -30 | sed 's/^/::error::template: /'
+          if [ ! -f "$dest/macos.zip" ]; then echo "::error::macos.zip FEHLT im Template-Verzeichnis"; exit 1; fi
       - name: Export (Release, universal)
         run: |
           mkdir -p ChronoDeck/build/macos
@@ -144,7 +149,10 @@ jobs:
           unzip -oq templates.tpz -d templates
           dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$dest"
-          cp -R templates/templates/* "$dest/"
+          tdir=$(dirname "$(find templates -name 'linux_x11_64' | head -1)")
+          cp -R "$tdir"/* "$dest/"
+          ls "$dest" | head -30 | sed 's/^/::error::template: /'
+          if [ ! -f "$dest/linux_x11_64" ]; then echo "::error::linux_x11_64 FEHLT im Template-Verzeichnis"; exit 1; fi
       - name: Export (Release, Linux/X11)
         run: |
           mkdir -p ChronoDeck/build/linux
