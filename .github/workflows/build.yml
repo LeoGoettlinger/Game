@@ -31,6 +31,8 @@ jobs:
           mkdir -p .godot-cache
           curl -fSL --retry 3 -o .godot-cache/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           cd .godot-cache && unzip -oq godot.zip && rm godot.zip && chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
+      - name: Import-Check (baut Klassen-Cache)
+        run: ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit > import_output.log 2>&1; code=$?; if [ $code -ne 0 ]; then head -12 import_output.log | sed 's/^/::error::/'; exit $code; fi
       - name: Headless Tests
         run: |
           set +e
