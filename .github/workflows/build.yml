@@ -87,7 +87,7 @@ jobs:
           Copy-Item ChronoDeck\build\windows\ChronoDeck.exe $stage
           Copy-Item ChronoDeck\tools\packaging\chronodeck.wxs $stage
           Push-Location $stage
-          $out = (wix build chronodeck.wxs -o ChronoDeck-${env:GAME_VERSION}-Setup.msi 2>&1 | Out-String)
+          $out = (wix build -arch x64 chronodeck.wxs -o ChronoDeck-${env:GAME_VERSION}-Setup.msi 2>&1 | Out-String)
           if ($LASTEXITCODE -ne 0) { $out -split "`n" | Select-Object -Last 12 | ForEach-Object { "::error::wix: $_" }; exit 1 }
           Pop-Location
           Move-Item "$stage\ChronoDeck-${env:GAME_VERSION}-Setup.msi" "ChronoDeck\build\windows\"
