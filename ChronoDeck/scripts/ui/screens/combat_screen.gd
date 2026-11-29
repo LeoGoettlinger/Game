@@ -200,9 +200,9 @@ func _make_block_badge() -> HBoxContainer:
 func _build_enemies() -> void:
 	var enemies: Array = engine.get_state()["enemies"]
 	_enemy_widgets = []
-	var count := enemies.size()
-	var spacing := min(320, 1100 / count)
-	var start_x := 640 - (spacing * (count - 1)) / 2 + 120
+	var count: int = enemies.size()
+	var spacing: float = min(320.0, 1100.0 / float(count))
+	var start_x: float = 640.0 - (spacing * float(count - 1)) / 2.0 + 120.0
 	for i in count:
 		var e: Dictionary = enemies[i]
 		var root := Control.new()

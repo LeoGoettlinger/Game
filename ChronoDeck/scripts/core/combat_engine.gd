@@ -222,7 +222,7 @@ func _apply_effects(effects: Array, target_index: int, source_def: Dictionary) -
 					var echo := DataStore.card_def(last_def["id"], last_def.get("upgraded", false))
 					_log("echo", {"id": echo["id"], "name": echo["name"]})
 					_apply_effects(echo.get("effects", []), target_index, echo)
-			_check_victory()
+		_check_victory()
 
 func _apply_status(fx: Dictionary, target_index: int) -> void:
 	var status: String = fx["status"]
