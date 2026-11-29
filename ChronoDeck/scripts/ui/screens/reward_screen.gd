@@ -70,6 +70,12 @@ func _build() -> void:
 		widget.card_clicked.connect(_on_card_picked.bind(_card_options[i]))
 		add_child(widget)
 
+	var hint := UI.make_centered_label("Tasten 1-%d wählen" % n, 11, UI.DIM)
+	hint.position = Vector2(0, 646)
+	hint.size = Vector2(1280, 18)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hint)
+
 	var skip := UI.make_button("ÜBERSPRINGEN", UI.DIM, 16, Vector2(220, 46))
 	skip.position = Vector2((1280 - 220) / 2, 592)
 	skip.pressed.connect(_finish)
@@ -105,3 +111,25 @@ func _finish_delayed(delay: float) -> void:
 	if delay > 0.0:
 		await get_tree().create_timer(delay).timeout
 	get_parent().show_map()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _picked:
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	match event.keycode:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+			var i := int(event.keycode) - int(KEY_1)
+			if i < _card_options.size():
+				_keyboard_pick(i)
+				get_viewport().set_input_as_handled()
+
+func _keyboard_pick(index: int) -> void:
+	if _picked or index < 0 or index >= _card_options.size():
+		return
+	_picked = true
+	var card_id: String = _card_options[index]
+	Game.add_card_to_deck(card_id, false)
+	Audio.play_sfx("upgrade")
+	UI.toast(self, "„%s“ zum Deck hinzugefügt!" % DataStore.card_def(card_id)["name"], UI.GOLD)
+	_finish_delayed(0.6)

@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="ChronoDeck" Manufacturer="Leo Goettlinger" Version="1.1.0" UpgradeCode="A3F21C84-7B4E-4E1F-9C6D-2F0B5D8E94A1" Scope="perMachine" Compressed="yes" InstallerVersion="500">
+  <Package Name="ChronoDeck" Manufacturer="Leo Goettlinger" Version="1.2.0" UpgradeCode="A3F21C84-7B4E-4E1F-9C6D-2F0B5D8E94A1" Scope="perMachine" Compressed="yes" InstallerVersion="500">
     <MajorUpgrade DowngradeErrorMessage="A newer version of ChronoDeck is already installed." />
     <MediaTemplate EmbedCab="yes" />
 

@@ -214,5 +214,77 @@
     "text": "Ziehe 2 Karten. Erhalte 5 Block.",
     "effects": [{"kind": "draw", "amount": 2}, {"kind": "block", "amount": 5}],
     "upgrade": {"text": "Ziehe 3 Karten. Erhalte 7 Block.", "effects": [{"kind": "draw", "amount": 3}, {"kind": "block", "amount": 7}]}
+  },
+  "shield_slam": {
+    "name": "Schildschlag", "cost": 1, "type": "attack", "archetype": "physical",
+    "text": "Füge 4 Schaden zu. Erhalte 4 Block.",
+    "effects": [{"kind": "damage", "amount": 4}, {"kind": "block", "amount": 4}],
+    "upgrade": {"text": "Füge 6 Schaden zu. Erhalte 6 Block.", "effects": [{"kind": "damage", "amount": 6}, {"kind": "block", "amount": 6}]}
+  },
+  "battle_trance": {
+    "name": "Kampftrance", "cost": 0, "type": "skill", "archetype": "physical", "exhaust": true,
+    "text": "Erhalte 2 Stärke. Erschöpfe.",
+    "effects": [{"kind": "status", "target": "self", "status": "strength", "amount": 2}],
+    "upgrade": {"text": "Erhalte 3 Stärke. Erschöpfe.", "effects": [{"kind": "status", "target": "self", "status": "strength", "amount": 3}]}
+  },
+  "berserker_swing": {
+    "name": "Berserker-Schwung", "cost": 1, "type": "attack", "archetype": "physical",
+    "text": "Füge 8 Schaden zu. Erleide 2 Schaden.",
+    "effects": [{"kind": "damage", "amount": 8}, {"kind": "self_damage", "amount": 2}],
+    "upgrade": {"text": "Füge 12 Schaden zu. Erleide 2 Schaden.", "effects": [{"kind": "damage", "amount": 12}, {"kind": "self_damage", "amount": 2}]}
+  },
+  "time_sight": {
+    "name": "Zeitblick", "cost": 0, "type": "skill", "archetype": "chrono", "exhaust": true,
+    "text": "Erhalte 1 Fragment. Ziehe 1 Karte. Erschöpfe.",
+    "effects": [{"kind": "fragment", "amount": 1}, {"kind": "draw", "amount": 1}],
+    "upgrade": {"text": "Erhalte 1 Fragment. Ziehe 2 Karten. Erschöpfe.", "effects": [{"kind": "fragment", "amount": 1}, {"kind": "draw", "amount": 2}]}
+  },
+  "fragment_burst": {
+    "name": "Splittersalve", "cost": 2, "type": "attack", "archetype": "chrono",
+    "text": "Füge 12 Schaden zu. Erhalte 1 Fragment.",
+    "effects": [{"kind": "damage", "amount": 12}, {"kind": "fragment", "amount": 1}],
+    "upgrade": {"text": "Füge 17 Schaden zu. Erhalte 1 Fragment.", "effects": [{"kind": "damage", "amount": 17}, {"kind": "fragment", "amount": 1}]}
+  },
+  "hindering_glance": {
+    "name": "Hemmender Blick", "cost": 1, "type": "skill", "archetype": "chrono",
+    "text": "Schwäche 1. Ziehe 1 Karte.",
+    "effects": [{"kind": "status", "target": "enemy", "status": "weak", "amount": 1}, {"kind": "draw", "amount": 1}],
+    "upgrade": {"text": "Schwäche 2. Ziehe 1 Karte.", "effects": [{"kind": "status", "target": "enemy", "status": "weak", "amount": 2}, {"kind": "draw", "amount": 1}]}
+  },
+  "grim_feast": {
+    "name": "Düsteres Mahl", "cost": 1, "type": "skill", "archetype": "paradox",
+    "text": "Heile 4 LP. Ziehe 1 Karte.",
+    "effects": [{"kind": "heal", "amount": 4}, {"kind": "draw", "amount": 1}],
+    "upgrade": {"text": "Heile 7 LP. Ziehe 1 Karte.", "effects": [{"kind": "heal", "amount": 7}, {"kind": "draw", "amount": 1}]}
+  },
+  "mirror_strike": {
+    "name": "Spiegelschlag", "cost": 2, "type": "attack", "archetype": "paradox",
+    "text": "Füge 3 Schaden zu. Wiederhole den Effekt der zuletzt gespielten Karte.",
+    "effects": [{"kind": "damage", "amount": 3}, {"kind": "repeat_last"}],
+    "upgrade": {"text": "Füge 5 Schaden zu. Wiederhole den Effekt der zuletzt gespielten Karte.", "effects": [{"kind": "damage", "amount": 5}, {"kind": "repeat_last"}]}
+  },
+  "corrupt_fragment": {
+    "name": "Verdorbener Splitter", "cost": 1, "type": "skill", "archetype": "paradox", "exhaust": true,
+    "text": "Erhalte 2 Fragmente. Erschöpfe.",
+    "effects": [{"kind": "fragment", "amount": 2}],
+    "upgrade": {"text": "Erhalte 3 Fragmente. Erschöpfe.", "effects": [{"kind": "fragment", "amount": 3}]}
+  },
+  "numbing_hex": {
+    "name": "Betäubender Fluch", "cost": 0, "type": "skill", "archetype": "void", "exhaust": true,
+    "text": "Verletzlichkeit 2. Erschöpfe.",
+    "effects": [{"kind": "status", "target": "enemy", "status": "vulnerable", "amount": 2}],
+    "upgrade": {"text": "Verletzlichkeit 3. Erschöpfe.", "effects": [{"kind": "status", "target": "enemy", "status": "vulnerable", "amount": 3}]}
+  },
+  "plague_touch": {
+    "name": "Seuchenberührung", "cost": 1, "type": "attack", "archetype": "void",
+    "text": "Füge 2 Schaden zu. 2 Gift. Ziehe 1 Karte.",
+    "effects": [{"kind": "damage", "amount": 2}, {"kind": "status", "target": "enemy", "status": "poison", "amount": 2}, {"kind": "draw", "amount": 1}],
+    "upgrade": {"text": "Füge 3 Schaden zu. 3 Gift. Ziehe 1 Karte.", "effects": [{"kind": "damage", "amount": 3}, {"kind": "status", "target": "enemy", "status": "poison", "amount": 3}, {"kind": "draw", "amount": 1}]}
+  },
+  "rot_armor": {
+    "name": "Fäulnisschild", "cost": 1, "type": "skill", "archetype": "void",
+    "text": "Erhalte 8 Block. Erleide 1 Schaden.",
+    "effects": [{"kind": "block", "amount": 8}, {"kind": "self_damage", "amount": 1}],
+    "upgrade": {"text": "Erhalte 12 Block. Erleide 1 Schaden.", "effects": [{"kind": "block", "amount": 12}, {"kind": "self_damage", "amount": 1}]}
   }
 }

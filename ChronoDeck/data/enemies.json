@@ -81,5 +81,22 @@
       {"name": "Rasende Spirale", "effects": [{"kind": "status", "target": "self", "status": "strength", "amount": 2}]},
       {"name": "Stille Stunde", "effects": [{"kind": "status", "target": "player", "status": "weak", "amount": 2}, {"kind": "damage", "amount": 8}]}
     ]
+  },
+  "clockwork_rat": {
+    "name": "Uhrwerk-Ratte", "sprite": "clockwork_rat", "tier": "normal",
+    "max_hp": 20, "ai": "random", "gold": [7, 12], "shards": 1,
+    "moves": [
+      {"name": "Zahnradbiss", "effects": [{"kind": "damage", "amount": 4}]},
+      {"name": "Funkenschlag", "effects": [{"kind": "damage", "amount": 2}, {"kind": "status", "target": "player", "status": "weak", "amount": 1}]}
+    ]
+  },
+  "rift_herald": {
+    "name": "Rift-Herold", "sprite": "rift_herald", "tier": "elite",
+    "max_hp": 54, "ai": "cycle", "gold": [32, 42], "shards": 2,
+    "moves": [
+      {"name": "Splitterlanze", "effects": [{"kind": "damage", "amount": 12}]},
+      {"name": "Verderben", "effects": [{"kind": "damage", "amount": 6}, {"kind": "status", "target": "player", "status": "vulnerable", "amount": 2}]},
+      {"name": "Lückenhüter", "effects": [{"kind": "block", "amount": 12}]}
+    ]
   }
 }

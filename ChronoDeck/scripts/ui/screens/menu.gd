@@ -94,7 +94,7 @@ func _build() -> void:
 	stats.position = Vector2(0, -70)
 	stats.size = Vector2(1280, 30)
 	add_child(stats)
-	var version := UI.make_centered_label("ChronoDeck  ·  v1.1.0  ·  Ein Deckbauspiel über die Zeit", 11, Color(UI.DIM.r, UI.DIM.g, UI.DIM.b, 0.6))
+	var version := UI.make_centered_label("ChronoDeck  ·  v1.2.0  ·  Ein Deckbauspiel über die Zeit", 11, Color(UI.DIM.r, UI.DIM.g, UI.DIM.b, 0.6))
 	version.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	version.position = Vector2(0, -38)
 	version.size = Vector2(1280, 24)
@@ -154,6 +154,16 @@ func _toggle_settings() -> void:
 		Audio.apply_volumes()
 		Game.save_profile())
 	vbox.add_child(fullscreen)
+	var reduced := CheckBox.new()
+	reduced.text = "Reduzierte Effekte (kein Schütteln/Blitz)"
+	reduced.button_pressed = bool(Game.profile.get("reduce_fx", false))
+	reduced.add_theme_font_size_override("font_size", 17)
+	reduced.add_theme_color_override("font_color", UI.TEXT)
+	reduced.tooltip_text = "Deaktiviert Bildschirm-Schütteln und Blitz-Effekte im Kampf"
+	reduced.toggled.connect(func(on):
+		Game.profile["reduce_fx"] = on
+		Game.save_profile())
+	vbox.add_child(reduced)
 	var close := UI.make_button("SCHLIESSEN", UI.CYAN, 18, Vector2(0, 50))
 	close.pressed.connect(_toggle_settings)
 	vbox.add_child(close)

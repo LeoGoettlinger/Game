@@ -24,6 +24,7 @@ func new_combat(player: Dictionary, deck: Array, relic_ids: Array, enemy_ids: Ar
 		"last_card": {},
 		"free_rewind_used": false,
 		"revive_used": false,
+		"vigor_used": false,
 		"relics": relic_ids.duplicate(),
 		"attack_bonus": int(player.get("attack_bonus", 0)),
 		"player": {
@@ -67,6 +68,12 @@ func new_combat(player: Dictionary, deck: Array, relic_ids: Array, enemy_ids: Ar
 				state["fragments"] += 1
 				_log("relic", {"relic": "chrono_core"})
 				break
+	if _has_relic("thorn_vest"):
+		state["player"]["thorns"] += 2
+		_log("relic", {"relic": "thorn_vest"})
+	if _has_relic("war_drum"):
+		state["player"]["strength"] += 1
+		_log("relic", {"relic": "war_drum"})
 
 func start() -> void:
 	_begin_player_turn()
@@ -101,6 +108,9 @@ func _begin_player_turn() -> void:
 	p["block"] = 0
 	if _has_relic("gear_heart"):
 		p["block"] += 2
+	if state["turn"] == 1 and _has_relic("iron_idol"):
+		p["block"] += 5
+		_log("relic", {"relic": "iron_idol"})
 	p["energy"] = p["max_energy"]
 	_log("turn_begin", {"turn": state["turn"]})
 	# Karten ziehen (erste Runde + Spielers Marke)
@@ -322,6 +332,10 @@ func _on_enemy_death(index: int) -> void:
 	state["shards_earned"] = int(state["shards_earned"]) + int(e["shards"])
 	if _has_relic("blood_gear"):
 		_heal_player(2)
+	if _has_relic("vigor_chalice") and not state.get("vigor_used", false):
+		state["vigor_used"] = true
+		_heal_player(6)
+		_log("relic", {"relic": "vigor_chalice"})
 
 func _enemy_gold(e: Dictionary) -> int:
 	var g: Array = e["gold"]

@@ -2,8 +2,8 @@ extends Control
 ## Kampf: Energie, Fragmente, Zurückspulen, Gegner-Intents, Hand.
 
 const CARD_SIZE := Vector2(150, 212)
-const NORMAL_POOL := ["clockwork_imp", "rust_golem", "void_wraith", "gear_knight", "tick_spider", "chrono_eye"]
-const ELITE_POOL := ["paradox_knight", "void_serpent", "time_warden"]
+const NORMAL_POOL := ["clockwork_imp", "rust_golem", "void_wraith", "gear_knight", "tick_spider", "chrono_eye", "clockwork_rat"]
+const ELITE_POOL := ["paradox_knight", "void_serpent", "time_warden", "rift_herald"]
 
 var node: Dictionary = {}
 var engine: CombatEngine
@@ -158,11 +158,18 @@ func _build_ui() -> void:
 	_rewind_btn.expand_icon = true
 	_rewind_btn.position = Vector2(1064, 470)
 	_rewind_btn.pressed.connect(_on_rewind)
+	_rewind_btn.focus_mode = Control.FOCUS_NONE  # Tastensteuerung: R
 	add_child(_rewind_btn)
 	_end_turn_btn = UI.make_button("ZUG BEENDEN", UI.GOLD, 19, Vector2(196, 64))
 	_end_turn_btn.position = Vector2(1064, 536)
 	_end_turn_btn.pressed.connect(_on_end_turn)
+	_end_turn_btn.tooltip_text = "Leertaste / Enter"
 	add_child(_end_turn_btn)
+	var hint := UI.make_centered_label("1–9 Karte · Q/W/E Ziel · R Zurück", 11, UI.DIM)
+	hint.position = Vector2(1064, 602)
+	hint.size = Vector2(196, 18)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hint)
 	# Floating-Text-Schicht
 	_float_layer = Control.new()
 	_float_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -441,6 +448,11 @@ func _on_card_clicked(widget: CardWidget) -> void:
 	if not needs_target:
 		_play_card(index, 0)
 		return
+	# Auto-Target bei genau einem lebenden Gegner
+	var alive := _alive_enemy_indices()
+	if alive.size() == 1:
+		_play_card(index, alive[0])
+		return
 	# Auswahlmodus umschalten
 	if selected_card == widget:
 		selected_card.set_selected(false)
@@ -518,6 +530,9 @@ func _on_rewind() -> void:
 		return
 	engine.rewind()
 	Audio.play_sfx("rewind")
+	if _reduce_fx():
+		_after_action()
+		return
 	# Bildschirm-Blitz
 	var flash := ColorRect.new()
 	flash.color = Color(UI.CYAN.r, UI.CYAN.g, UI.CYAN.b, 0.35)
@@ -651,6 +666,8 @@ func _spawn_float(pos: Vector2, text: String, color: Color, size: int, delay: fl
 	tw.tween_callback(label.queue_free)
 
 func _flash_enemy(index: int, delay: float) -> void:
+	if _reduce_fx():
+		return
 	if index < 0 or index >= _enemy_widgets.size():
 		return
 	var sprite: TextureButton = _enemy_widgets[index]["sprite"]
@@ -713,3 +730,51 @@ func _check_combat_over() -> void:
 	Game.apply_combat_result(engine.get_state(), shards)
 	await get_tree().create_timer(delay).timeout
 	get_parent().on_combat_finished(node, victory, shards)
+
+# ---------------------------------------------------------------- Tastatur & Effekte
+func _unhandled_input(event: InputEvent) -> void:
+	if _over_handled:
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused is LineEdit or focused is TextEdit:
+		return
+	match event.keycode:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+			_keyboard_card(int(event.keycode) - int(KEY_1))
+			get_viewport().set_input_as_handled()
+		KEY_Q:
+			_keyboard_target(0)
+			get_viewport().set_input_as_handled()
+		KEY_W:
+			_keyboard_target(1)
+			get_viewport().set_input_as_handled()
+		KEY_E:
+			_keyboard_target(2)
+			get_viewport().set_input_as_handled()
+		KEY_R:
+			_on_rewind()
+			get_viewport().set_input_as_handled()
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+			_on_end_turn()
+			get_viewport().set_input_as_handled()
+
+func _keyboard_card(index: int) -> void:
+	var hand: Array = _state().get("hand", [])
+	if index < 0 or index >= hand.size():
+		return
+	if index < _hand_widgets.size():
+		_on_card_clicked(_hand_widgets[index])
+
+func _keyboard_target(enemy_index: int) -> void:
+	if selected_index < 0:
+		return
+	if enemy_index < 0 or enemy_index >= _enemy_widgets.size():
+		return
+	if int(_state()["enemies"][enemy_index]["hp"]) <= 0:
+		return
+	_play_card(selected_index, enemy_index)
+
+func _reduce_fx() -> bool:
+	return bool(Game.profile.get("reduce_fx", false))

@@ -13,8 +13,10 @@ def load(name):
         return json.load(f)
 
 cards = load("cards.json")
-if len(cards) != 36:
-    errors.append(f"Erwartete 36 Karten, gefunden: {len(cards)}")
+counts = load("content_counts.json")
+expected_cards = int(counts["cards"])
+if len(cards) != expected_cards:
+    errors.append(f"Erwartete {expected_cards} Karten (content_counts.json), gefunden: {len(cards)}")
 known_kinds = {"damage", "damage_per_fragment", "damage_block", "block", "heal", "draw",
                "energy", "fragment", "self_damage", "status", "repeat_last"}
 known_statuses = {"strength", "vulnerable", "weak", "poison", "thorns", "regen", "stun"}
@@ -33,8 +35,9 @@ for cid, c in cards.items():
             errors.append(f"Karte {cid} (Upgrade): unbekannter Effekt {fx.get('kind')}")
 
 enemies = load("enemies.json")
-if len(enemies) != 10:
-    errors.append(f"Erwartete 10 Gegner, gefunden: {len(enemies)}")
+expected_enemies = int(counts["enemies"])
+if len(enemies) != expected_enemies:
+    errors.append(f"Erwartete {expected_enemies} Gegner (content_counts.json), gefunden: {len(enemies)}")
 for eid, e in enemies.items():
     sprite = os.path.join(ROOT, "assets", "textures", f"enemy_{e['sprite']}.png")
     if not os.path.exists(sprite):
@@ -43,20 +46,23 @@ for eid, e in enemies.items():
         errors.append(f"Gegner {eid}: weniger als 2 Züge")
 
 relics = load("relics.json")
-if len(relics) != 12:
-    errors.append(f"Erwartete 12 Relikte, gefunden: {len(relics)}")
+expected_relics = int(counts["relics"])
+if len(relics) != expected_relics:
+    errors.append(f"Erwartete {expected_relics} Relikte (content_counts.json), gefunden: {len(relics)}")
 for rid, r in relics.items():
     icon = os.path.join(ROOT, "assets", "textures", f"icon_{r['icon']}.png")
     if not os.path.exists(icon):
         errors.append(f"Relikt {rid}: Icon fehlt ({icon})")
 
 events = load("events.json")
-if len(events) != 6:
-    errors.append(f"Erwartete 6 Ereignisse, gefunden: {len(events)}")
+expected_events = int(counts["events"])
+if len(events) != expected_events:
+    errors.append(f"Erwartete {expected_events} Ereignisse (content_counts.json), gefunden: {len(events)}")
 
 meta = load("meta.json")
-if len(meta.get("trees", [])) != 6:
-    errors.append("Erwartete 6 Meta-Bäume")
+expected_trees = int(counts["meta_trees"])
+if len(meta.get("trees", [])) != expected_trees:
+    errors.append(f"Erwartete {expected_trees} Meta-Bäume (content_counts.json)")
 
 # Prüft dass alle in GDScript referenzierten Texturpfade existieren (einfache Regex-Suche)
 referenced = set()
@@ -77,4 +83,4 @@ if errors:
     for e in errors:
         print(" -", e)
     sys.exit(1)
-print(f"Validierung OK: {len(cards)} Karten, {len(enemies)} Gegner, {len(relics)} Relikte, {len(events)} Ereignisse")
+print(f"Validierung OK: {len(cards)} Karten, {len(enemies)} Gegner, {len(relics)} Relikte, {len(events)} Ereignisse, {len(meta.get('trees', []))} Meta-Bäume")

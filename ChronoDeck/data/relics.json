@@ -46,5 +46,21 @@
   "gamblers_token": {
     "name": "Spielermarke", "icon": "gem", "desc": "Ziehe in der ersten Runde jedes Kampfes 1 zusätzliche Karte.",
     "hooks": {"draw_turn1_bonus": 1}
+  },
+  "iron_idol": {
+    "name": "Eisenidol", "icon": "anvil", "desc": "Du beginnst jeden Kampf mit 5 Block.",
+    "hooks": {"starting_block": 5}
+  },
+  "thorn_vest": {
+    "name": "Dornenweste", "icon": "leaf", "desc": "Du beginnst jeden Kampf mit 2 Dornen.",
+    "hooks": {"thorns_on_combat_start": 2}
+  },
+  "war_drum": {
+    "name": "Kriegstrommel", "icon": "bell", "desc": "Du beginnst jeden Kampf mit 1 Stärke.",
+    "hooks": {"strength_on_combat_start": 1}
+  },
+  "vigor_chalice": {
+    "name": "Kelch der Kraft", "icon": "potion", "desc": "Der erste Gegner, den du in einem Kampf besiegst, heilt dich um 6 LP.",
+    "hooks": {"heal_on_first_kill": 6}
   }
 }

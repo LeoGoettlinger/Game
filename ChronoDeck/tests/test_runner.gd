@@ -19,6 +19,7 @@ func _initialize() -> void:
 	test_victory()
 	test_defeat()
 	test_phoenix_feather()
+	test_new_content()
 	test_map_generator()
 	test_net_utils()
 	print("")
@@ -61,8 +62,9 @@ func _find_hand_index(engine: CombatEngine, card_id: String) -> int:
 # ---------------------------------------------------------------- Tests
 func test_data_integrity() -> void:
 	print("[Daten]")
+	var expected_counts: Dictionary = DataStore.load_json("res://data/content_counts.json")
 	var cards: Dictionary = DataStore.cards()
-	eq(cards.size(), 36, "36 Karten definiert")
+	eq(cards.size(), int(expected_counts["cards"]), "Kartenanzahl laut Manifest (%d)" % int(expected_counts["cards"]))
 	var known_kinds := ["damage", "damage_per_fragment", "damage_block", "block", "heal", "draw", "energy",
 		"fragment", "self_damage", "status", "repeat_last"]
 	var known_statuses := ["strength", "vulnerable", "weak", "poison", "thorns", "regen", "stun"]
@@ -87,9 +89,9 @@ func test_data_integrity() -> void:
 		var e: Dictionary = enemies[id]
 		ok(FileAccess.file_exists("res://assets/textures/enemy_%s.png" % e["sprite"]), "Sprite existiert: %s" % e["sprite"])
 		ok(e["moves"].size() >= 2, "Gegner hat mindestens 2 Züge: %s" % id)
-	ok(DataStore.relics().size() == 12, "12 Relikte definiert")
-	ok(DataStore.events().size() == 6, "6 Ereignisse definiert")
-	ok(DataStore.meta_trees().size() == 6, "6 Meta-Bäume definiert")
+	ok(DataStore.relics().size() == int(expected_counts["relics"]), "Reliktanzahl laut Manifest (%d)" % int(expected_counts["relics"]))
+	ok(DataStore.events().size() == int(expected_counts["events"]), "Ereignisanzahl laut Manifest (%d)" % int(expected_counts["events"]))
+	ok(DataStore.meta_trees().size() == int(expected_counts["meta_trees"]), "Meta-Baum-Anzahl laut Manifest (%d)" % int(expected_counts["meta_trees"]))
 	for relic_id in DataStore.relics():
 		var r: Dictionary = DataStore.relics()[relic_id]
 		ok(FileAccess.file_exists("res://assets/textures/icon_%s.png" % r["icon"]), "Relikt-Icon: %s" % relic_id)
@@ -208,6 +210,49 @@ func test_phoenix_feather() -> void:
 	e.end_turn()
 	eq(e.is_over(), false, "Überlebt tödlichen Schaden mit 1 LP")
 	eq(int(e.get_state()["player"]["hp"]), 1, "Überlebt mit genau 1 LP")
+
+func test_new_content() -> void:
+	print("[Neuer Content]")
+	var new_cards := ["shield_slam", "battle_trance", "berserker_swing",
+		"time_sight", "fragment_burst", "hindering_glance",
+		"grim_feast", "mirror_strike", "corrupt_fragment",
+		"numbing_hex", "plague_touch", "rot_armor"]
+	for id in new_cards:
+		ok(not DataStore.card_def(id).is_empty(), "Karte vorhanden: %s" % id)
+		ok(DataStore.card_def(id, true).has("id"), "Upgrade auflösbar: %s" % id)
+	# Eisenidol: 5 Block zu Kampfbeginn
+	var e_idol: CombatEngine = CombatEngine.new()
+	e_idol.new_combat(_player(80, 0), _deck(["guard", "guard", "guard", "guard", "guard"]), ["iron_idol"], ["clockwork_imp"], 42)
+	e_idol.start()
+	eq(int(e_idol.get_state()["player"]["block"]), 5, "Eisenidol: 5 Block zu Kampfbeginn")
+	# Dornenweste: 2 Dornen
+	var e_vest: CombatEngine = CombatEngine.new()
+	e_vest.new_combat(_player(80, 0), _deck(["guard", "guard", "guard", "guard", "guard"]), ["thorn_vest"], ["clockwork_imp"], 42)
+	e_vest.start()
+	eq(int(e_vest.get_state()["player"]["thorns"]), 2, "Dornenweste: 2 Dornen zu Kampfbeginn")
+	# Kriegstrommel: 1 Stärke
+	var e_drum: CombatEngine = CombatEngine.new()
+	e_drum.new_combat(_player(80, 0), _deck(["guard", "guard", "guard", "guard", "guard"]), ["war_drum"], ["clockwork_imp"], 42)
+	e_drum.start()
+	eq(int(e_drum.get_state()["player"]["strength"]), 1, "Kriegstrommel: 1 Stärke zu Kampfbeginn")
+	# Kelch der Kraft: erster Gegner-Kill heilt 6 LP
+	var e_vigor: CombatEngine = CombatEngine.new()
+	e_vigor.new_combat(_player(40, 0), _deck(["strike", "strike", "guard", "guard", "guard"]), ["vigor_chalice"], ["clockwork_imp"], 42)
+	e_vigor.start()
+	e_vigor.state["enemies"][0]["hp"] = 1
+	e_vigor.play_card(_find_hand_index(e_vigor, "strike"), 0)
+	eq(int(e_vigor.get_state()["player"]["hp"]), 46, "Kelch der Kraft: Heilung beim ersten Kill")
+	# Zeitblick: Fragment + Karte, Erschöpfung
+	var e_sight: CombatEngine = CombatEngine.new()
+	e_sight.new_combat(_player(80, 3), _deck(["time_sight", "time_sight", "guard", "guard", "guard"]), [], ["clockwork_imp"], 42)
+	e_sight.start()
+	e_sight.play_card(_find_hand_index(e_sight, "time_sight"), 0)
+	eq(int(e_sight.get_state()["fragments"]), 4, "Zeitblick: +1 Fragment")
+	eq(e_sight.get_state()["exhaust_pile"].size(), 1, "Zeitblick: Karte erschöpft sich")
+	# Neue Gegner definiert und mit Sprite
+	ok(DataStore.enemies().has("clockwork_rat"), "Uhrwerk-Ratte definiert")
+	ok(DataStore.enemies().has("rift_herald"), "Rift-Herold definiert")
+	ok(DataStore.enemies()["rift_herald"]["tier"] == "elite", "Rift-Herold ist Elite")
 
 func test_map_generator() -> void:
 	print("[Kartengenerator]")
