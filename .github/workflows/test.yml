@@ -39,4 +39,12 @@ jobs:
         run: ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit
 
       - name: Headless Tests ausführen
-        run: ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd
+        run: |
+          set +e
+          ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd > test_output.log 2>&1
+          code=$?
+          cat test_output.log
+          if [ $code -ne 0 ]; then
+            grep -E "✗|SCRIPT ERROR|Parse Error|USER ERROR|ERROR" test_output.log | head -25 | sed 's/^/::error::/'
+            exit $code
+          fi

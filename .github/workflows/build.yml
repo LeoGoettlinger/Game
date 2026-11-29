@@ -32,7 +32,15 @@ jobs:
           curl -fSL --retry 3 -o .godot-cache/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           cd .godot-cache && unzip -oq godot.zip && rm godot.zip && chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
       - name: Headless Tests
-        run: ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd
+        run: |
+          set +e
+          ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd > test_output.log 2>&1
+          code=$?
+          cat test_output.log
+          if [ $code -ne 0 ]; then
+            grep -E "✗|SCRIPT ERROR|Parse Error|USER ERROR|ERROR" test_output.log | head -25 | sed 's/^/::error::/'
+            exit $code
+          fi
 
   # --------------------------------------------------------------- Windows: EXE + MSI
   windows:

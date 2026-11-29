@@ -97,8 +97,6 @@ func _begin_player_turn() -> void:
 	p["vulnerable"] = max(0, int(p["vulnerable"]) - 1)
 	if _check_player_death():
 		return
-	# Snapshot für Zurückspulen (vor dem Ziehen)
-	_snapshot = _deep_copy(state)
 	# Runde beginnt: Block zurücksetzen, Energie aufladen
 	p["block"] = 0
 	if _has_relic("gear_heart"):
@@ -110,6 +108,8 @@ func _begin_player_turn() -> void:
 	if state["turn"] == 1 and _has_relic("gamblers_token"):
 		draw_count += 1
 	_draw_cards(draw_count)
+	# Snapshot für Zurückspulen: vollständiger Zustand zu Zugbeginn (Hand, Energie, Blöcke)
+	_snapshot = _deep_copy(state)
 
 func end_turn() -> void:
 	if state["over"]:
