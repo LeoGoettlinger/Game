@@ -181,6 +181,7 @@ jobs:
           code=$?
           if [ $code -ne 0 ]; then cat deb.log | tail -20 | sed 's/^/::error::/'; exit $code; fi
           cat deb.log
+          cp "ChronoDeck/build/deb/chronodeck_${GAME_VERSION}_amd64.deb" ChronoDeck/build/linux/
       - name: Flatpak bauen
         run: |
           sudo apt-get update
@@ -201,10 +202,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ChronoDeck-Linux
-          path: |
-            ChronoDeck/build/linux/ChronoDeck-${{ env.GAME_VERSION }}-x86_64.AppImage
-            ChronoDeck/build/deb/chronodeck_${{ env.GAME_VERSION }}_amd64.deb
-            ChronoDeck/build/linux/ChronoDeck-${{ env.GAME_VERSION }}.flatpak
+          path: ChronoDeck/build/linux/
           retention-days: 90
 
   # --------------------------------------------------------------- Release (nur bei Tags v*)
