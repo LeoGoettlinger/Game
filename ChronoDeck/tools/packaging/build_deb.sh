@@ -16,7 +16,7 @@ mkdir -p "$PKG/DEBIAN" "$PKG/usr/games" "$PKG/usr/share/applications" "$PKG/usr/
 install -m755 "$SRC" "$PKG/usr/games/chronodeck"
 install -m644 "$ICON" "$PKG/usr/share/icons/hicolor/512x512/apps/chronodeck.png"
 install -m644 "$HERE/chronodeck-games.desktop" "$PKG/usr/share/applications/chronodeck.desktop"
-install -m644 "$HERE/../../LICENSE" "$PKG/usr/share/doc/chronodeck/copyright"
+install -m644 "$HERE/../../../LICENSE" "$PKG/usr/share/doc/chronodeck/copyright"
 
 cat > "$PKG/DEBIAN/control" << CTRL
 Package: chronodeck
