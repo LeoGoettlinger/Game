@@ -182,7 +182,7 @@ func add_card_to_deck(card_id: String, upgraded: bool = false) -> void:
 func remove_random_card() -> String:
 	if run["deck"].is_empty():
 		return ""
-	var idx := randi() % run["deck"].size()
+	var idx: int = randi() % run["deck"].size()
 	var removed: String = run["deck"][idx]["id"]
 	run["deck"].remove_at(idx)
 	return removed
