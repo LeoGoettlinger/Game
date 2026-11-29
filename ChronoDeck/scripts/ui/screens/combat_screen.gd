@@ -164,6 +164,7 @@ func _build_ui() -> void:
 	_end_turn_btn.position = Vector2(1064, 536)
 	_end_turn_btn.pressed.connect(_on_end_turn)
 	_end_turn_btn.tooltip_text = "Leertaste / Enter"
+	_end_turn_btn.focus_mode = Control.FOCUS_NONE  # Space/Enter loopt über _unhandled_input
 	add_child(_end_turn_btn)
 	var hint := UI.make_centered_label("1–9 Karte · Q/W/E Ziel · R Zurück", 11, UI.DIM)
 	hint.position = Vector2(1064, 602)
@@ -687,6 +688,8 @@ func _kill_enemy_visual(index: int, delay: float) -> void:
 	tw.parallel().tween_property(root, "scale", Vector2(0.6, 0.6), 0.6).set_trans(Tween.TRANS_BACK)
 
 func _shake(delay: float) -> void:
+	if _reduce_fx():
+		return
 	var origin := position
 	var tw := create_tween()
 	tw.tween_interval(delay)

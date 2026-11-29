@@ -51,7 +51,10 @@ jobs:
           code=$?
           cat test_output.log
           if [ $code -ne 0 ]; then
-            grep -v "^$" test_output.log | head -12 | sed 's/^/::error::/'
+            echo "---- Fehlgeschlagene Assertions ----"
+            grep -E "✗|ERGEBNIS" test_output.log | sed 's/^/::error::/'
+            echo "---- Log-Kopf ----"
+            grep -v "^$" test_output.log | head -6 | sed 's/^/::error::/'
             exit $code
           fi
       - name: Testlog als Artefakt hochladen

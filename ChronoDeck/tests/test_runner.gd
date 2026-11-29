@@ -84,7 +84,7 @@ func test_data_integrity() -> void:
 				errors += 1
 	ok(errors == 0, "Alle Karten-Definitionen valide")
 	var enemies: Dictionary = DataStore.enemies()
-	eq(enemies.size(), 10, "10 Gegner definiert")
+	eq(enemies.size(), int(expected_counts["enemies"]), "Gegneranzahl laut Manifest (%d)" % int(expected_counts["enemies"]))
 	for id in enemies:
 		var e: Dictionary = enemies[id]
 		ok(FileAccess.file_exists("res://assets/textures/enemy_%s.png" % e["sprite"]), "Sprite existiert: %s" % e["sprite"])
