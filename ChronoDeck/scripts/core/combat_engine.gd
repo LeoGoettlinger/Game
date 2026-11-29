@@ -75,7 +75,7 @@ func get_state() -> Dictionary:
 	return state
 
 func take_events() -> Array:
-	var e := events
+	var e: Array = events
 	events = []
 	return e
 
@@ -115,7 +115,7 @@ func end_turn() -> void:
 	if state["over"]:
 		return
 	# Hand ablegen
-	var discarded := state["hand"].size()
+	var discarded: int = state["hand"].size()
 	state["discard_pile"].append_array(state["hand"])
 	state["hand"] = []
 	if discarded > 0:

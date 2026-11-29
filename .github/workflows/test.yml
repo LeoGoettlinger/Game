@@ -45,6 +45,6 @@ jobs:
           code=$?
           cat test_output.log
           if [ $code -ne 0 ]; then
-            grep -E "✗|SCRIPT ERROR|Parse Error|USER ERROR|ERROR" test_output.log | head -25 | sed 's/^/::error::/'
+            grep -E "✗|SCRIPT ERROR|Parse Error|USER ERROR|ERROR" test_output.log | head -10 | sed 's/^/::error::/'
             exit $code
           fi

@@ -102,10 +102,10 @@ func test_card_upgrade_merge() -> void:
 
 func test_combat_start() -> void:
 	print("[Kampfbeginn]")
-	var e := CombatEngine.new()
+	var e: CombatEngine = CombatEngine.new()
 	e.new_combat(_player(80, 3), _deck(["strike", "strike", "guard", "guard", "pommel_strike"]), [], ["clockwork_imp"], 42)
 	e.start()
-	var s := e.get_state()
+	var s: Dictionary = e.get_state()
 	eq(s["hand"].size(), 5, "5 Karten auf der Hand")
 	eq(int(s["turn"]), 1, "Zug 1")
 	eq(int(s["player"]["energy"]), 3, "3 Energie")
@@ -113,7 +113,7 @@ func test_combat_start() -> void:
 
 func test_strike_damage() -> void:
 	print("[Angriff]")
-	var e := CombatEngine.new()
+	var e: CombatEngine = CombatEngine.new()
 	e.new_combat(_player(80, 3), _deck(["strike", "strike", "guard", "guard", "pommel_strike"]), [], ["clockwork_imp"], 42)
 	e.start()
 	var idx := _find_hand_index(e, "strike")
@@ -123,7 +123,7 @@ func test_strike_damage() -> void:
 
 func test_block_absorbs() -> void:
 	print("[Block]")
-	var e := CombatEngine.new()
+	var e: CombatEngine = CombatEngine.new()
 	e.new_combat(_player(80, 0), _deck(["guard", "guard", "guard", "guard", "guard"]), [], ["clockwork_imp"], 42)
 	e.start()
 	var idx := _find_hand_index(e, "guard")
@@ -135,7 +135,7 @@ func test_block_absorbs() -> void:
 
 func test_poison_ticks() -> void:
 	print("[Gift]")
-	var e := CombatEngine.new()
+	var e: CombatEngine = CombatEngine.new()
 	e.new_combat(_player(80, 0), _deck(["guard", "guard", "guard", "guard", "guard"]), [], ["clockwork_imp"], 42)
 	e.start()
 	e.state["enemies"][0]["poison"] = 2
@@ -144,7 +144,7 @@ func test_poison_ticks() -> void:
 
 func test_rewind() -> void:
 	print("[Zurückspulen]")
-	var e := CombatEngine.new()
+	var e: CombatEngine = CombatEngine.new()
 	e.new_combat(_player(80, 3), _deck(["strike", "strike", "guard", "guard", "pommel_strike"]), [], ["clockwork_imp"], 42)
 	e.start()
 	var hp_before := int(e.get_state()["enemies"][0]["hp"])
@@ -153,7 +153,7 @@ func test_rewind() -> void:
 	eq(int(e.get_state()["enemies"][0]["hp"]), hp_before - 6, "Schaden vor Zurückspulen")
 	eq(e.can_rewind(), true, "Zurückspulen möglich")
 	eq(e.rewind(), true, "Zurückspulen erfolgreich")
-	var s := e.get_state()
+	var s: Dictionary = e.get_state()
 	eq(int(s["enemies"][0]["hp"]), hp_before, "Gegner-LP vollständig restauriert")
 	eq(int(s["player"]["energy"]), 3, "Energie restauriert")
 	eq(int(s["fragments"]), 2, "1 Fragment verbraucht")
@@ -161,7 +161,7 @@ func test_rewind() -> void:
 
 func test_fragment_scaling() -> void:
 	print("[Fragment-Skalierung]")
-	var e := CombatEngine.new()
+	var e: CombatEngine = CombatEngine.new()
 	e.new_combat(_player(80, 4), _deck(["fate_rewrite", "fate_rewrite", "guard", "guard", "guard"]), [], ["clockwork_imp"], 42)
 	e.start()
 	var idx := _find_hand_index(e, "fate_rewrite")
@@ -170,7 +170,7 @@ func test_fragment_scaling() -> void:
 
 func test_repeat_last() -> void:
 	print("[Paradox-Echo]")
-	var e := CombatEngine.new()
+	var e: CombatEngine = CombatEngine.new()
 	e.new_combat(_player(80, 0), _deck(["strike", "paradox_echo", "guard", "guard", "guard"]), [], ["clockwork_imp"], 42)
 	e.start()
 	e.play_card(_find_hand_index(e, "strike"), 0)
@@ -180,7 +180,7 @@ func test_repeat_last() -> void:
 
 func test_victory() -> void:
 	print("[Sieg]")
-	var e := CombatEngine.new()
+	var e: CombatEngine = CombatEngine.new()
 	e.new_combat(_player(80, 0), _deck(["strike", "strike", "guard", "guard", "pommel_strike"]), [], ["clockwork_imp"], 42)
 	e.start()
 	e.state["enemies"][0]["hp"] = 1
@@ -192,7 +192,7 @@ func test_victory() -> void:
 
 func test_defeat() -> void:
 	print("[Niederlage]")
-	var e := CombatEngine.new()
+	var e: CombatEngine = CombatEngine.new()
 	e.new_combat(_player(1, 0), _deck(["guard", "guard", "guard", "guard", "guard"]), [], ["clockwork_imp"], 42)
 	e.start()
 	e.end_turn()
@@ -201,7 +201,7 @@ func test_defeat() -> void:
 
 func test_phoenix_feather() -> void:
 	print("[Phönix-Feder]")
-	var e := CombatEngine.new()
+	var e: CombatEngine = CombatEngine.new()
 	e.new_combat(_player(1, 0), _deck(["guard", "guard", "guard", "guard", "guard"]), ["phoenix_feather"], ["clockwork_imp"], 42)
 	e.start()
 	e.end_turn()
