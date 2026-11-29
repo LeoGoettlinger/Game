@@ -94,7 +94,7 @@ func _build() -> void:
 	add_child(cost_label)
 	# Erschöpfen-Markierung
 	if card_def.get("exhaust", false):
-		var ex := UI.make_icon("exhaust", 22, CRIMSON)
+		var ex := UI.make_icon("exhaust", 22, UI.CRIMSON)
 		ex.position = Vector2(w - 34, 12)
 		ex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(ex)
@@ -123,6 +123,6 @@ func set_selected(value: bool) -> void:
 func _draw() -> void:
 	if selected:
 		var rect := Rect2(Vector2.ZERO, size)
-		draw_rect(rect, CYAN, false, 4.0)
+		draw_rect(rect, UI.CYAN, false, 4.0)
 	if not playable:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.1, 0.16, 0.55), true)

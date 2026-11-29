@@ -256,5 +256,5 @@ func test_map_generator() -> void:
 			if not node_ids.has(e[0]) or not node_ids.has(e[1]):
 				valid_edges = false
 		ok(valid_edges, "Seed %d: Kanten valide" % seed)
-	map = MapGenerator.generate(42)
-	eq(MapGenerator.available_nodes(map, []).size(), 3, "Zu Beginn sind 3 Startknoten verfügbar")
+	var final_map: Dictionary = MapGenerator.generate(42)
+	eq(MapGenerator.available_nodes(final_map, []).size(), 3, "Zu Beginn sind 3 Startknoten verfügbar")
