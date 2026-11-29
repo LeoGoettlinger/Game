@@ -56,15 +56,21 @@ func _build() -> void:
 	var vbox := VBoxContainer.new()
 	vbox.set_anchors_preset(Control.PRESET_CENTER)
 	vbox.offset_left = -170
-	vbox.offset_top = -10
+	vbox.offset_top = -92
 	vbox.offset_right = 170
 	vbox.offset_bottom = 240
-	vbox.add_theme_constant_override("separation", 14)
+	vbox.add_theme_constant_override("separation", 13)
 	add_child(vbox)
 
 	var btn_new := UI.make_button("NEUER LAUF", UI.CYAN, 24, Vector2(340, 62))
 	btn_new.pressed.connect(_on_new_run)
 	vbox.add_child(btn_new)
+
+	var btn_mp := UI.make_button("MULTIPLAYER  (CLOUD)", UI.TEAL, 18, Vector2(340, 50))
+	btn_mp.pressed.connect(func():
+		Audio.play_sfx("click")
+		_root().show_multiplayer())
+	vbox.add_child(btn_mp)
 
 	var btn_daily := UI.make_button("TÄGLICHER LAUF", UI.GOLD, 18, Vector2(340, 50))
 	btn_daily.pressed.connect(_on_daily_run)
@@ -88,7 +94,7 @@ func _build() -> void:
 	stats.position = Vector2(0, -70)
 	stats.size = Vector2(1280, 30)
 	add_child(stats)
-	var version := UI.make_centered_label("ChronoDeck  ·  v1.0.0  ·  Ein Deckbauspiel über die Zeit", 11, Color(UI.DIM.r, UI.DIM.g, UI.DIM.b, 0.6))
+	var version := UI.make_centered_label("ChronoDeck  ·  v1.1.0  ·  Ein Deckbauspiel über die Zeit", 11, Color(UI.DIM.r, UI.DIM.g, UI.DIM.b, 0.6))
 	version.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	version.position = Vector2(0, -38)
 	version.size = Vector2(1280, 24)

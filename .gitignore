@@ -2,3 +2,5 @@
 build/
 *.translation
 .import/
+bundled/cloudflared/
+__pycache__/

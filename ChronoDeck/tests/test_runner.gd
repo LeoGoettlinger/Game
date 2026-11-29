@@ -20,6 +20,7 @@ func _initialize() -> void:
 	test_defeat()
 	test_phoenix_feather()
 	test_map_generator()
+	test_net_utils()
 	print("")
 	print("=== ERGEBNIS: %d bestanden, %d fehlgeschlagen ===" % [passed, failed])
 	quit(0 if failed == 0 else 1)
@@ -258,3 +259,34 @@ func test_map_generator() -> void:
 		ok(valid_edges, "Seed %d: Kanten valide" % seed)
 	var final_map: Dictionary = MapGenerator.generate(42)
 	eq(MapGenerator.available_nodes(final_map, []).size(), 3, "Zu Beginn sind 3 Startknoten verfügbar")
+
+# ---------------------------------------------------------------- Multiplayer-Hilfslogik
+func test_net_utils() -> void:
+	print("-- NetUtils --")
+	eq(NetUtils.normalize_room_code("myapp123"), "myapp123", "Normalisierung: nackter Code")
+	eq(NetUtils.normalize_room_code("https://myapp123.trycloudflare.com"), "myapp123", "Normalisierung: volle URL")
+	eq(NetUtils.normalize_room_code("HTTPS://myapp123.trycloudflare.com/"), "myapp123", "Normalisierung: Schema+Großschreibung+Slash")
+	eq(NetUtils.normalize_room_code("wss://myapp123.trycloudflare.com/path?q=1"), "myapp123", "Normalisierung: wss+Pfad+Query")
+	eq(NetUtils.normalize_room_code("myapp123.trycloudflare.com"), "myapp123", "Normalisierung: Domain ohne Schema")
+	eq(NetUtils.normalize_room_code("  myapp123  "), "myapp123", "Normalisierung: Whitespace")
+	eq(NetUtils.normalize_room_code("my_app123"), "", "Ungültige Zeichen werden abgelehnt")
+	eq(NetUtils.normalize_room_code(""), "", "Leere Eingabe wird abgelehnt")
+	eq(NetUtils.normalize_room_code("-myapp123"), "", "Führender Bindestrich abgelehnt")
+	eq(NetUtils.normalize_room_code("myapp123.trycloudflare.com.evil.com"), "", "Domain-Trickserei abgelehnt")
+	for pair in [
+		["https://quick-tunnel-123.trycloudflare.com", "quick-tunnel-123"],
+		["boring-dictionary-42.trycloudflare.com", "boring-dictionary-42"],
+	]:
+		eq(NetUtils.normalize_room_code(pair[0]), pair[1], "Echte Try-Tunnel-Form: %s" % pair[0])
+	eq(NetUtils.ws_url_for_code("myapp123"), "wss://myapp123.trycloudflare.com", "WS-URL-Konstruktion")
+	eq(NetUtils.parse_tunnel_url_line('2026-11-29INF +--------------------------------------------------------------------------------------------+'), "", "Keine URL → leer")
+	eq(NetUtils.parse_tunnel_url_line("|  Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):  |"), "", "Kein Host in Dekozeile")
+	eq(NetUtils.parse_tunnel_url_line("|  https://myapp123.trycloudflare.com                                             |"), "myapp123", "Tunnel-URL aus cloudflared-Ausgabe")
+	eq(NetUtils.parse_tunnel_url_line("2026-11-29T10:00:00Z INF https://myapp123.trycloudflare.com registered"), "myapp123", "Tunnel-URL aus Logzeile")
+	eq(NetUtils.parse_tunnel_url_line("https://nope_bad.trycloudflare.com"), "", "Ungültige Subdomain → leer")
+	var code := NetUtils.generate_pairing_code()
+	eq(code.length(), 4, "Pairing-Code ist 4 Zeichen lang")
+	eq(NetUtils.is_valid_pairing_code(code), true, "Generierter Pairing-Code ist valide")
+	eq(NetUtils.is_valid_pairing_code("12a4"), false, "Buchstaben im Pairing-Code ungültig")
+	eq(NetUtils.is_valid_pairing_code("12345"), false, "Fünf Stellen ungültig")
+	eq(NetUtils.is_valid_pairing_code(""), false, "Leerer Pairing-Code ungültig")

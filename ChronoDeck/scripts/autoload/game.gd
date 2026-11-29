@@ -19,6 +19,7 @@ var profile: Dictionary = {
 ## Aktueller Lauf (null im Menü)
 var run: Dictionary = {}
 var has_run: bool = false
+var last_run_result: String = ""   # "" | "victory" | "defeat" (letzter beendeter Lauf, für Net/VS)
 
 signal profile_changed
 signal run_started
@@ -130,6 +131,7 @@ func start_new_run(seed_value: int = 0, daily: bool = false) -> void:
 		"phoenix_used": false,
 	}
 	has_run = true
+	last_run_result = ""
 	run_started.emit()
 
 func current_completed() -> Array:
@@ -232,6 +234,7 @@ func damage_run(amount: int) -> void:
 
 func end_run(result: String) -> void:
 	has_run = false
+	last_run_result = result
 	var floor_reached := int(run.get("floor_reached", 0))
 	profile["best_floor"] = max(int(profile["best_floor"]), floor_reached)
 	if result == "victory":

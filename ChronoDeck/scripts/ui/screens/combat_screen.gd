@@ -26,6 +26,9 @@ var _rewind_btn: Button
 var _end_turn_btn: Button
 var _float_layer: Control
 var _over_handled := false
+var _remote := false
+var _net_state: Dictionary = {}
+var _net_intents: Array = []
 
 func setup(n: Dictionary) -> void:
 	node = n
@@ -34,12 +37,35 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_background()
 	_init_engine()
+	if _remote:
+		_net_state = Net.coop_state.duplicate(true)
+		_net_intents = Net.coop_intents.duplicate(true)
+		Net.coop_combat_sync.connect(_on_net_coop_sync)
 	_build_ui()
-	_refresh()
-	_process_events()
+	if _remote and _net_state.is_empty():
+		# Warte auf den ersten Host-Sync; UI ist bereits sichtbar.
+		pass
+	else:
+		_refresh()
+		var events: Array = []
+		if _remote:
+			events = Net.last_coop_events.duplicate(true)
+		else:
+			events = engine.take_events()
+			if Net.coop_is_host():
+				Net.coop_publish_combat(engine, events)
+		_process_events(events)
 
 # ---------------------------------------------------------------- Setup
+func _state() -> Dictionary:
+	return _net_state if _remote else engine.get_state()
+
 func _init_engine() -> void:
+	if Net.coop_is_client():
+		# Gast: Der Host ist autoritativ; wir rendern nur seinen Zustand.
+		_remote = true
+		engine = null
+		return
 	engine = CombatEngine.new()
 	var floor_num := int(Game.run["floor_reached"])
 	var rng := RandomNumberGenerator.new()
@@ -198,7 +224,9 @@ func _make_block_badge() -> HBoxContainer:
 	return box
 
 func _build_enemies() -> void:
-	var enemies: Array = engine.get_state()["enemies"]
+	var enemies: Array = _state().get("enemies", [])
+	if _remote and enemies.is_empty():
+		return  # Warte auf Host-Sync
 	_enemy_widgets = []
 	var count: int = enemies.size()
 	var spacing: float = min(320.0, 1100.0 / float(count))
@@ -265,7 +293,7 @@ func _on_enemy_hover(index: int, entered: bool) -> void:
 	sprite.modulate = Color(1.35, 1.35, 1.15) if entered else Color(1.2, 1.2, 1.1)
 
 func _refresh() -> void:
-	var s: Dictionary = engine.get_state()
+	var s: Dictionary = _state()
 	var p: Dictionary = s["player"]
 	# Spieler
 	_player_hp_bar.max_value = p["max_hp"]
@@ -294,10 +322,15 @@ func _refresh() -> void:
 		_fill_status(w["status"], e)
 		_fill_intent(w["intent"], i)
 	# Zurückspulen-Button
-	var cost := engine.rewind_cost()
-	_rewind_btn.text = "ZURÜCKSPULEN  (%d)" % cost
-	_rewind_btn.disabled = not engine.can_rewind()
-	_rewind_btn.tooltip_text = "Mache deinen letzten Zug rückgängig. Kostet %d Fragment(e)." % cost
+	if _remote:
+		_rewind_btn.text = "ZURÜCKSPULEN  (1)"
+		_rewind_btn.disabled = int(s.get("fragments", 0)) < 1
+		_rewind_btn.tooltip_text = "Mache deinen letzten Zug rückgängig. Kostet 1 Fragment. (Host prüft)"
+	else:
+		var cost := engine.rewind_cost()
+		_rewind_btn.text = "ZURÜCKSPULEN  (%d)" % cost
+		_rewind_btn.disabled = not engine.can_rewind()
+		_rewind_btn.tooltip_text = "Mache deinen letzten Zug rückgängig. Kostet %d Fragment(e)." % cost
 	_fill_hand()
 
 func _set_block_badge(box: HBoxContainer, amount: int) -> void:
@@ -324,7 +357,11 @@ func _fill_status(container: HBoxContainer, unit: Dictionary) -> void:
 func _fill_intent(box: HBoxContainer, enemy_index: int) -> void:
 	for child in box.get_children():
 		child.queue_free()
-	var intent := engine.get_enemy_intent(enemy_index)
+	var intent: Dictionary
+	if _remote:
+		intent = _net_intents[enemy_index] if enemy_index < _net_intents.size() else {}
+	else:
+		intent = engine.get_enemy_intent(enemy_index)
 	if intent.is_empty():
 		return
 	if intent.get("stunned", false):
@@ -354,7 +391,7 @@ func _fill_hand() -> void:
 	_hand_widgets = []
 	selected_card = null
 	selected_index = -1
-	var hand: Array = engine.get_state()["hand"]
+	var hand: Array = _state().get("hand", [])
 	var n := hand.size()
 	if n == 0:
 		return
@@ -370,18 +407,25 @@ func _fill_hand() -> void:
 		var arc := sin(float(i) / float(max(1, n - 1)) * PI) * -14.0 if n > 1 else 0.0
 		widget.position = Vector2(start_x + i * overlap, 36 + arc)
 		widget.z_index = i
-		widget.playable = int(def["cost"]) <= int(engine.get_state()["player"]["energy"])
+		widget.playable = _can_play_index(i)
 		widget.custom_minimum_size = CARD_SIZE
-		var s: Dictionary = engine.get_state()
-		widget.playable = int(def["cost"]) <= int(s["player"]["energy"])
 		widget.set_meta("hand_index", i)
 		widget.card_clicked.connect(_on_card_clicked)
 		_hand_area.add_child(widget)
 		_hand_widgets.append(widget)
 
+func _can_play_index(index: int) -> bool:
+	if _remote:
+		var hand: Array = _state().get("hand", [])
+		if index < 0 or index >= hand.size():
+			return false
+		var def := DataStore.card_def(hand[index]["id"], hand[index].get("upgraded", false))
+		return int(def["cost"]) <= int(_state()["player"]["energy"])
+	return engine.can_play(index)
+
 func _on_card_clicked(widget: CardWidget) -> void:
 	var index: int = int(widget.get_meta("hand_index", -1))
-	if not engine.can_play(index):
+	if not _can_play_index(index):
 		Audio.play_sfx("error")
 		UI.toast(self, "Nicht genug Energie!", UI.CRIMSON)
 		return
@@ -411,7 +455,7 @@ func _on_card_clicked(widget: CardWidget) -> void:
 	# Gegner aufblitzen lassen
 	for i in _enemy_widgets.size():
 		var w: Dictionary = _enemy_widgets[i]
-		var alive := int(engine.get_state()["enemies"][i]["hp"]) > 0
+		var alive := int(_state()["enemies"][i]["hp"]) > 0
 		if alive:
 			w["sprite"].modulate = Color(1.2, 1.2, 1.1)
 	Audio.play_sfx("hover")
@@ -419,23 +463,44 @@ func _on_card_clicked(widget: CardWidget) -> void:
 func _on_enemy_clicked(index: int) -> void:
 	if selected_card == null:
 		return
-	if int(engine.get_state()["enemies"][index]["hp"]) <= 0:
+	if int(_state()["enemies"][index]["hp"]) <= 0:
 		return
 	_play_card(selected_index, index)
 
 func _play_card(index: int, target_index: int) -> void:
+	if _remote:
+		Net.coop_request_play_card(index, target_index)
+		Audio.play_sfx("card")
+		_clear_selection()
+		return
 	if not engine.play_card(index, target_index):
 		Audio.play_sfx("error")
 		return
 	Audio.play_sfx("card")
+	_clear_selection()
 	_after_action()
+
+func _clear_selection() -> void:
+	if selected_card:
+		selected_card.set_selected(false)
+	selected_card = null
+	selected_index = -1
 
 func _after_action() -> void:
 	_refresh()
-	_process_events()
+	var events := engine.take_events()
+	_process_events(events)
+	if Net.coop_is_host():
+		Net.coop_publish_combat(engine, events)
 	_check_combat_over()
 
 func _on_end_turn() -> void:
+	if _remote:
+		if str(_state().get("result", "")) != "":
+			return
+		Audio.play_sfx("click")
+		Net.coop_request_end_turn()
+		return
 	if engine.is_over():
 		return
 	Audio.play_sfx("click")
@@ -443,6 +508,10 @@ func _on_end_turn() -> void:
 	_after_action()
 
 func _on_rewind() -> void:
+	if _remote:
+		Audio.play_sfx("click")
+		Net.coop_request_rewind()
+		return
 	if not engine.can_rewind():
 		Audio.play_sfx("error")
 		UI.toast(self, "Nicht genug Fragmente!", UI.CRIMSON)
@@ -461,8 +530,7 @@ func _on_rewind() -> void:
 	_after_action()
 
 # ---------------------------------------------------------------- Events & Feedback
-func _process_events() -> void:
-	var events := engine.take_events()
+func _process_events(events: Array) -> void:
 	var delay := 0.0
 	for ev in events:
 		match ev.get("kind", ""):
@@ -513,6 +581,54 @@ func _process_events() -> void:
 			_:
 				pass
 
+# ---------------------------------------------------------------- Multiplayer (Coop)
+func _process(_delta: float) -> void:
+	if not Net.coop_is_host() or engine == null:
+		return
+	if engine.is_over():
+		return
+	var actions := Net.coop_take_pending_actions()
+	if actions.is_empty():
+		return
+	var changed := false
+	for entry in actions:
+		var a: Dictionary = entry.get("action", {})
+		match str(a.get("action", "")):
+			"play_card":
+				var i := int(a.get("index", -1))
+				var t := int(a.get("target", 0))
+				if engine.can_play(i):
+					engine.play_card(i, t)
+					changed = true
+			"end_turn":
+				engine.end_turn()
+				changed = true
+			"rewind":
+				if engine.can_rewind():
+					engine.rewind()
+					changed = true
+	if changed:
+		Audio.play_sfx("card")
+		_after_action()
+
+func _on_net_coop_sync(state: Dictionary, events: Array, intents: Array) -> void:
+	_net_state = state
+	_net_intents = intents
+	# Falls sich die Gegnerzahl geändert hat (neuer Kampf), widgets neu aufbauen
+	var net_count: int = state.get("enemies", []).size()
+	if _enemy_widgets.size() != net_count:
+		for w in _enemy_widgets:
+			(w["root"] as Control).queue_free()
+		_enemy_widgets = []
+		_build_enemies()
+	_refresh()
+	_process_events(events)
+	_check_combat_over()
+
+func _exit_tree() -> void:
+	if Net.coop_combat_sync.is_connected(_on_net_coop_sync):
+		Net.coop_combat_sync.disconnect(_on_net_coop_sync)
+
 func _enemy_screen_pos(index: int) -> Vector2:
 	if index < 0 or index >= _enemy_widgets.size():
 		return Vector2(640, 240)
@@ -561,7 +677,24 @@ func _shake(delay: float) -> void:
 		tw.tween_property(self, "position", origin + offset, 0.05)
 
 func _check_combat_over() -> void:
-	if _over_handled or not engine.is_over():
+	if _over_handled:
+		return
+	if _remote:
+		var st := _state()
+		if str(st.get("result", "")).is_empty():
+			return
+		_over_handled = true
+		_end_turn_btn.disabled = true
+		_rewind_btn.disabled = true
+		for w in _hand_widgets:
+			w.playable = false
+			w.queue_redraw()
+		var victory_r := str(st["result"]) == "victory"
+		var banner := "SIEG!" if victory_r else "NIEDERLAGE"
+		_spawn_float(Vector2(640, 200), banner, UI.GOLD if victory_r else UI.CRIMSON, 56 if victory_r else 48, 0.2)
+		# Der Host wertet den Sieg aus und wechselt beide Bildschirme (remote_screen_change).
+		return
+	if not engine.is_over():
 		return
 	_over_handled = true
 	_end_turn_btn.disabled = true

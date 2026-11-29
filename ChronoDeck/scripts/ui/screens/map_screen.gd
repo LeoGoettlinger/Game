@@ -5,6 +5,7 @@ const NODE_ICON := {"combat": "sword", "elite": "skull", "boss": "crown", "rest"
 const NODE_COLOR := {"combat": Color(0.75, 0.78, 0.95), "elite": Color(1.0, 0.33, 0.44), "boss": Color(1.0, 0.78, 0.35), "rest": Color(0.43, 0.91, 0.63), "shop": Color(1.0, 0.78, 0.35), "event": Color(0.65, 0.55, 0.98)}
 
 var _map: Dictionary = {}
+var _opponent_label: Label = null
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -143,6 +144,19 @@ func _node_tooltip(n: Dictionary) -> String:
 	return "?"
 
 func _build_bottom_bar() -> void:
+	if Net.role != Net.ROLE_NONE and Net.mode == "vs":
+		_opponent_label = UI.make_centered_label(_opponent_text(), 13, UI.GOLD)
+		_opponent_label.position = Vector2(640, 610)
+		_opponent_label.size = Vector2(420, 24)
+		add_child(_opponent_label)
+		Net.vs_progress_updated.connect(_on_vs_progress)
+	elif Net.coop_remote():
+		var coop_hint := UI.make_centered_label(
+			"COOP — Der Host wählt den Weg. Du spielst bei jedem Klick mit!" if Net.role == Net.ROLE_CLIENT else "COOP — Du bist der Host und wählst den Weg.",
+			12, UI.TEAL)
+		coop_hint.position = Vector2(430, 614)
+		coop_hint.size = Vector2(640, 24)
+		add_child(coop_hint)
 	var deck_btn := UI.make_button("DECK  (%d)" % Game.run["deck"].size(), UI.VIOLET, 15, Vector2(180, 44))
 	deck_btn.position = Vector2(36, 640)
 	deck_btn.pressed.connect(_show_deck)
@@ -151,10 +165,12 @@ func _build_bottom_bar() -> void:
 	hint.position = Vector2(430, 650)
 	hint.size = Vector2(420, 26)
 	add_child(hint)
-	var give_up := UI.make_button("AUFGEBEN", UI.CRIMSON, 15, Vector2(180, 44))
-	give_up.position = Vector2(1064, 640)
-	give_up.pressed.connect(_show_give_up)
-	add_child(give_up)
+	var is_coop_client := Net.coop_remote() and Net.role == Net.ROLE_CLIENT
+	if not is_coop_client:
+		var give_up := UI.make_button("AUFGEBEN", UI.CRIMSON, 15, Vector2(180, 44))
+		give_up.position = Vector2(1064, 640)
+		give_up.pressed.connect(_show_give_up)
+		add_child(give_up)
 
 func _show_deck() -> void:
 	Audio.play_sfx("click")
@@ -201,7 +217,29 @@ func _show_give_up() -> void:
 	no.pressed.connect(func(): overlay.queue_free())
 	row.add_child(no)
 
+func _on_vs_progress(_snap: Dictionary) -> void:
+	if _opponent_label:
+		_opponent_label.text = _opponent_text()
+
+func _opponent_text() -> String:
+	var floor_oponent := int(Net.vs_opponent.get("floor", 0))
+	var role_str := "GEGNER" if Net.role == Net.ROLE_HOST else "HOST"
+	var result := str(Net.vs_opponent.get("result", ""))
+	if result == "victory":
+		return "%s · DEN CHRONO-WÄCHTER GESCHLAGEN!" % role_str
+	if result == "defeat":
+		return "%s · ausgeschieden (Etage %d)" % [role_str, floor_oponent]
+	return "%s · Etage %d" % [role_str, floor_oponent]
+
+func _exit_tree() -> void:
+	if _opponent_label and Net.vs_progress_updated.is_connected(_on_vs_progress):
+		Net.vs_progress_updated.disconnect(_on_vs_progress)
+
 func _on_node_pressed(id: int) -> void:
+	if Net.coop_remote() and Net.role == Net.ROLE_CLIENT:
+		Audio.play_sfx("error")
+		UI.toast(self, "Nur der Host wählt den nächsten Knoten.", UI.GOLD)
+		return
 	Audio.play_sfx("click")
 	var node := Game.enter_node(id)
 	match node["type"]:

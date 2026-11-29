@@ -37,6 +37,24 @@ func _build() -> void:
 	flavor.position = Vector2(0, 262)
 	flavor.size = Vector2(1280, 28)
 	add_child(flavor)
+	# Multiplayer-Ergebnis
+	if Net.coop_remote():
+		var coop := UI.make_centered_label("COOP — geteiltes Schicksal (%s)" % ("ihr habt gesiegt" if is_victory else "der Lauf ist erloschen"), 20, UI.TEAL)
+		coop.position = Vector2(0, 292)
+		coop.size = Vector2(1280, 30)
+		add_child(coop)
+	elif Net.role != Net.ROLE_NONE and Net.mode == "vs":
+		var vs_text: String
+		if Net.peer_lost:
+			vs_text = "VS — GEGNER GETRENNT · SOLO RUN GESPIELT"
+		else:
+			vs_text = Net.vs_result_label()
+			if vs_text.is_empty():
+				vs_text = "VS — Duell entschieden"
+		var vs_label := UI.make_centered_label(vs_text, 22, UI.GOLD)
+		vs_label.position = Vector2(0, 290)
+		vs_label.size = Vector2(1280, 34)
+		add_child(vs_label)
 
 	# Statistiken
 	var stats_panel := PanelContainer.new()
@@ -66,11 +84,12 @@ func _build() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 24)
 	add_child(row)
-	var again := UI.make_button("NOCH EIN LAUF", UI.CYAN, 19, Vector2(240, 56))
-	again.pressed.connect(func():
-		Audio.play_sfx("click")
-		get_parent().start_run(false))
-	row.add_child(again)
+	if not Net.coop_remote():
+		var again := UI.make_button("NOCH EIN LAUF", UI.CYAN, 19, Vector2(240, 56))
+		again.pressed.connect(func():
+			Audio.play_sfx("click")
+			get_parent().start_run(false))
+		row.add_child(again)
 	var menu := UI.make_button("HAUPTMENÜ", UI.DIM, 19, Vector2(200, 56))
 	menu.pressed.connect(func():
 		Audio.play_sfx("click")

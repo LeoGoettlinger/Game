@@ -8,7 +8,8 @@ on:
 
 env:
   GODOT_VERSION: "4.3"
-  GAME_VERSION: "1.0.0"
+  GAME_VERSION: "1.1.0"
+  CLOUDFLARED_VERSION: "2026.11.2"
 
 jobs:
   # --------------------------------------------------------------- Tests als Gate
@@ -51,6 +52,14 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: cloudflared herunterladen (Windows, gebündelt im Spiel)
+        shell: pwsh
+        run: |
+          $dest = "ChronoDeck\bundled\cloudflared\windows"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $url = "https://github.com/cloudflare/cloudflared/releases/download/$env:CLOUDFLARED_VERSION/cloudflared-windows-amd64.exe"
+          Invoke-WebRequest -Uri $url -OutFile "$dest\cloudflared.exe"
+          if ((Get-Item "$dest\cloudflared.exe").Length -lt 10MB) { "::error::cloudflared-Download zu klein"; exit 1 }
       - name: Godot + Export-Templates herunterladen
         shell: pwsh
         run: |
@@ -107,6 +116,17 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: cloudflared herunterladen (macOS universal-pck, beide Architekturen)
+        run: |
+          mkdir -p ChronoDeck/bundled/cloudflared/darwin-amd64 ChronoDeck/bundled/cloudflared/darwin-arm64
+          curl -fSL --retry 3 -o cf-amd64.tgz "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-darwin-amd64.tgz"
+          tar -xzf cf-amd64.tgz -C ChronoDeck/bundled/cloudflared/darwin-amd64
+          curl -fSL --retry 3 -o cf-arm64.tgz "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-darwin-arm64.tgz"
+          tar -xzf cf-arm64.tgz -C ChronoDeck/bundled/cloudflared/darwin-arm64
+          for f in ChronoDeck/bundled/cloudflared/darwin-amd64/cloudflared ChronoDeck/bundled/cloudflared/darwin-arm64/cloudflared; do
+            test -s "$f" || { echo "::error::$f fehlt oder ist leer"; exit 1; }
+            chmod +x "$f"
+          done
       - name: Godot + Export-Templates herunterladen
         run: |
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
@@ -144,6 +164,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: cloudflared herunterladen (Linux)
+        run: |
+          mkdir -p ChronoDeck/bundled/cloudflared/linux
+          curl -fSL --retry 3 -o ChronoDeck/bundled/cloudflared/linux/cloudflared "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64"
+          test -s ChronoDeck/bundled/cloudflared/linux/cloudflared || { echo "::error::cloudflared-Download fehlgeschlagen"; exit 1; }
+          chmod +x ChronoDeck/bundled/cloudflared/linux/cloudflared
       - name: Godot + Export-Templates herunterladen
         run: |
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
