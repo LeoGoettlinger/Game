@@ -38,7 +38,7 @@ jobs:
           code=$?
           cat test_output.log
           if [ $code -ne 0 ]; then
-            head -40 test_output.log | sed 's/^/::error::/'
+            grep -v "^$" test_output.log | head -12 | sed 's/^/::error::/'
             exit $code
           fi
 
