@@ -231,10 +231,14 @@ jobs:
           echo "- Windows: ChronoDeck.exe (portabel) + MSI-Installer" >> RELEASE_NOTES.md
           echo "- macOS: DMG (unsigniert — per Rechtsklick öffnen)" >> RELEASE_NOTES.md
           echo "- Linux: AppImage, DEB (Debian/Ubuntu), Flatpak" >> RELEASE_NOTES.md
+      - name: Release-Diagnose
+        run: |
+          find dist -type f | sed 's/^/::error::dist: /'
       - name: Release erstellen und Pakete anhängen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set +e
           gh release create "${GITHUB_REF_NAME}" \
             --title "ChronoDeck ${GITHUB_REF_NAME}" \
             --notes-file RELEASE_NOTES.md \
@@ -243,4 +247,7 @@ jobs:
             dist/ChronoDeck-macOS/ChronoDeck-${GAME_VERSION}.dmg \
             dist/ChronoDeck-Linux/ChronoDeck-${GAME_VERSION}-x86_64.AppImage \
             dist/ChronoDeck-Linux/chronodeck_${GAME_VERSION}_amd64.deb \
-            dist/ChronoDeck-Linux/ChronoDeck-${GAME_VERSION}.flatpak
+            dist/ChronoDeck-Linux/ChronoDeck-${GAME_VERSION}.flatpak > release.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then tail -12 release.log | sed 's/^/::error::/'; exit $code; fi
+          cat release.log
