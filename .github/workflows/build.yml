@@ -63,7 +63,6 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           $tdir = Split-Path -Parent (Get-ChildItem -Recurse -Filter "windows_release_x86_64.exe" templates | Select-Object -First 1).FullName
           Copy-Item -Recurse "$tdir\*" $dest
-          Write-Output "Templates:"; Get-ChildItem $dest | ForEach-Object { Write-Output "::error::template: $($_.Name)" }
       - name: Export (Release)
         shell: pwsh
         run: |
@@ -74,7 +73,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Get-Content export.log -Tail 12 | ForEach-Object { "::error::$_" }; exit 1 }
       - name: WiX installieren (MSI-Werkzeug)
         shell: pwsh
-        run: dotnet tool install --global wix
+        run: |
+          dotnet tool install --global wix *> wix_install.log
+          if ($LASTEXITCODE -ne 0) { Get-Content wix_install.log -Tail 8 | ForEach-Object { "::error::$_" }; exit 1 }
       - name: MSI bauen
         shell: pwsh
         run: |
@@ -83,7 +84,8 @@ jobs:
           Copy-Item ChronoDeck\build\windows\ChronoDeck.exe $stage
           Copy-Item ChronoDeck\tools\packaging\chronodeck.wxs $stage
           Push-Location $stage
-          wix build chronodeck.wxs -o ChronoDeck-${env:GAME_VERSION}-Setup.msi
+          wix build chronodeck.wxs -o ChronoDeck-${env:GAME_VERSION}-Setup.msi *> wix_build.log
+          if ($LASTEXITCODE -ne 0) { Get-Content wix_build.log -Tail 10 | ForEach-Object { "::error::$_" }; exit 1 }
           Pop-Location
           Move-Item "$stage\ChronoDeck-${env:GAME_VERSION}-Setup.msi" "ChronoDeck\build\windows\"
       - name: Artefakte hochladen
@@ -113,7 +115,6 @@ jobs:
           mkdir -p "$dest"
           tdir=$(dirname "$(find templates -name 'macos.zip' | head -1)")
           cp -R "$tdir"/* "$dest/"
-          ls "$dest" | head -30 | sed 's/^/::error::template: /'
           if [ ! -f "$dest/macos.zip" ]; then echo "::error::macos.zip FEHLT im Template-Verzeichnis"; exit 1; fi
       - name: Export (Release, universal)
         run: |
@@ -151,7 +152,6 @@ jobs:
           mkdir -p "$dest"
           tdir=$(dirname "$(find templates -name 'linux_release.x86_64' | head -1)")
           cp -R "$tdir"/* "$dest/"
-          ls "$dest" | head -30 | sed 's/^/::error::template: /'
           if [ ! -f "$dest/linux_release.x86_64" ]; then echo "::error::linux_release.x86_64 FEHLT im Template-Verzeichnis"; exit 1; fi
       - name: Export (Release, Linux/X11)
         run: |
@@ -166,9 +166,18 @@ jobs:
         run: |
           curl -fSL --retry 3 -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
           chmod +x appimagetool
-          ChronoDeck/tools/packaging/build_appimage.sh ChronoDeck/build/linux/ChronoDeck.x86_64 ChronoDeck/assets/textures/app_icon.png ./appimagetool "ChronoDeck/build/linux/ChronoDeck-${GAME_VERSION}-x86_64.AppImage"
+          set +e
+          ChronoDeck/tools/packaging/build_appimage.sh ChronoDeck/build/linux/ChronoDeck.x86_64 ChronoDeck/assets/textures/app_icon.png ./appimagetool "ChronoDeck/build/linux/ChronoDeck-${GAME_VERSION}-x86_64.AppImage" > appimage.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then cat appimage.log | tail -20 | sed 's/^/::error::/'; exit $code; fi
+          cat appimage.log
       - name: DEB bauen
-        run: ChronoDeck/tools/packaging/build_deb.sh "$GAME_VERSION" ChronoDeck/build/linux/ChronoDeck.x86_64 ChronoDeck/assets/textures/app_icon.png ChronoDeck/build/deb
+        run: |
+          set +e
+          ChronoDeck/tools/packaging/build_deb.sh "$GAME_VERSION" ChronoDeck/build/linux/ChronoDeck.x86_64 ChronoDeck/assets/textures/app_icon.png ChronoDeck/build/deb > deb.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then cat deb.log | tail -20 | sed 's/^/::error::/'; exit $code; fi
+          cat deb.log
       - name: Flatpak bauen
         run: |
           sudo apt-get update
@@ -182,7 +191,7 @@ jobs:
           cp ChronoDeck/tools/packaging/chronodeck-flatpak.desktop "$staging/chronodeck.desktop"
           cp ChronoDeck/tools/packaging/org.chronodeck.ChronoDeck.yaml "$staging/"
           cd "$staging"
-          flatpak-builder --force-clean --repo=repo --state-dir=. flatpak-build org.chronodeck.ChronoDeck.yaml
+          flatpak-builder --force-clean --repo=repo --state-dir=. flatpak-build org.chronodeck.ChronoDeck.yaml > flatpak.log 2>&1 || { tail -15 flatpak.log | sed 's/^/::error::/'; exit 1; }
           flatpak build-bundle repo "ChronoDeck-${GAME_VERSION}.flatpak" org.chronodeck.ChronoDeck
           cp "ChronoDeck-${GAME_VERSION}.flatpak" "$GITHUB_WORKSPACE/ChronoDeck/build/linux/"
       - name: Artefakte hochladen
