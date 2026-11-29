@@ -215,7 +215,7 @@ func _apply_effects(effects: Array, target_index: int, source_def: Dictionary) -
 			"status":
 				_apply_status(fx, target_index)
 			"repeat_last":
-				var last_def := state.get("last_card", {})
+				var last_def: Dictionary = state.get("last_card", {})
 				if last_def.is_empty():
 					_log("error", {"reason": "nothing_to_echo"})
 				else:
