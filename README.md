@@ -8,8 +8,8 @@ prozedural erzeugt, der gesamte Code ist offen in diesem Repository.
 
 ## Was dich erwartet
 
-- **36 Karten** über fünf Farb-Schulen (Chrono, Paradox, Void, Physisch, Neutral) mit Signature-Upgrades
-- **10 einzigartige Gegner** + der Endgegner **Der Chrono-Wächter**, mit Lese-Intents für jede Runde
+- **48 Karten** über vier Archetypen (Chrono, Paradox, Void, Physisch) mit Signature-Upgrades
+- **12 einzigartige Gegner** (u. a. Uhrwerk-Ratte und Rift-Herold) + der Endgegner **Der Chrono-Wächter**, mit Lese-Intents für jede Runde
 - **Zurückspulen-Mechanik**: Chrono-Fragmente erlauben es, deinen letzten Zug rückgängig zu machen
 - **Relics, Fragmente, Meta-Fortschritt („Zeitreise“)** — Splitter lassen sich in dauerhafte Upgrades investieren
 - **Kampfsystem** mit Energie, Fragmenten, Schilden, Status-Effekten (Gift, Schwäche, Stärke u. a.)
@@ -17,6 +17,10 @@ prozedural erzeugt, der gesamte Code ist offen in diesem Repository.
 - **Täglicher Lauf** mit datumsbasiertem Seed und Bestenliste (lokal)
 - **Multiplayer (neu in v1.1.0)**: Online-Duell oder Coop über Cloudflare Quick Tunnels —
   ohne Portfreigabe und ohne URLs abzutippen. Siehe [docs/MULTIPLAYER.md](ChronoDeck/docs/MULTIPLAYER.md).
+- **Tastatursteuerung (neu in v1.2.0)**: `1–9` Karte spielen, `Q/W/E` Ziel wählen,
+  `R` Zurückspulen, `Enter` Zug beenden — auch in der Kartenwahl nach dem Sieg.
+- **Größeres Paket (v1.2.0)**: 12 neue Karten, 4 neue Relikte, 2 neue Gegner —
+  plus Einstellung „Reduzierte Effekte“ (kein Schütteln/Blitzen) für empfindliche Spieler.
 
 ## Multiplayer in 30 Sekunden
 
@@ -29,13 +33,13 @@ prozedural erzeugt, der gesamte Code ist offen in diesem Repository.
 3. Dem Gast wird ein **4-stelliger Bestätigungscode** angezeigt. Der Host tippt genau
    diesen Code ein — und der Gast ist drin. 3 Fehlversuche und der Gast fliegt.
 
-## Downloads (v1.1.0)
+## Downloads (v1.2.0)
 
 | Plattform | Datei |
 |---|---|
-| Windows | [`ChronoDeck.exe`](https://github.com/LeoGoettlinger/Game/releases/download/v1.1.0/ChronoDeck.exe) (portabel) · [`Setup.msi`](https://github.com/LeoGoettlinger/Game/releases/download/v1.1.0/ChronoDeck-1.1.0-Setup.msi) |
-| macOS | [`ChronoDeck-1.1.0.dmg`](https://github.com/LeoGoettlinger/Game/releases/download/v1.1.0/ChronoDeck-1.1.0.dmg) (unsigniert — per Rechtsklick → Öffnen) |
-| Linux | [`AppImage`](https://github.com/LeoGoettlinger/Game/releases/download/v1.1.0/ChronoDeck-1.1.0-x86_64.AppImage) · [`DEB`](https://github.com/LeoGoettlinger/Game/releases/download/v1.1.0/chronodeck_1.1.0_amd64.deb) · [`Flatpak`](https://github.com/LeoGoettlinger/Game/releases/download/v1.1.0/ChronoDeck-1.1.0.flatpak) |
+| Windows | [`ChronoDeck.exe`](https://github.com/LeoGoettlinger/Game/releases/download/v1.2.0/ChronoDeck.exe) (portabel) · [`Setup.msi`](https://github.com/LeoGoettlinger/Game/releases/download/v1.2.0/ChronoDeck-1.2.0-Setup.msi) |
+| macOS | [`ChronoDeck-1.2.0.dmg`](https://github.com/LeoGoettlinger/Game/releases/download/v1.2.0/ChronoDeck-1.2.0.dmg) (unsigniert — per Rechtsklick → Öffnen) |
+| Linux | [`AppImage`](https://github.com/LeoGoettlinger/Game/releases/download/v1.2.0/ChronoDeck-1.2.0-x86_64.AppImage) · [`DEB`](https://github.com/LeoGoettlinger/Game/releases/download/v1.2.0/chronodeck_1.2.0_amd64.deb) · [`Flatpak`](https://github.com/LeoGoettlinger/Game/releases/download/v1.2.0/ChronoDeck-1.2.0.flatpak) |
 
 Alle Pakete enthalten cloudflared bereits — Multiplayer funktioniert out-of-the-box.
 
