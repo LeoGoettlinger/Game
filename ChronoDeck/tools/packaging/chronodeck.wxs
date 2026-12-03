@@ -1,0 +1,36 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="ChronoDeck" Manufacturer="Leo Goettlinger" Version="1.2.0" UpgradeCode="A3F21C84-7B4E-4E1F-9C6D-2F0B5D8E94A1" Scope="perMachine" Compressed="yes" InstallerVersion="500">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of ChronoDeck is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="ChronoDeck" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ProgramMenuDir" Name="ChronoDeck" />
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder" />
+
+    <ComponentGroup Id="ChronoDeckApp" Directory="INSTALLFOLDER">
+      <Component Id="ChronoDeckExe">
+        <File Id="ChronoDeckExeFile" Source="ChronoDeck.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuDir">
+      <Shortcut Id="StartMenuShortcut" Name="ChronoDeck" Description="ChronoDeck — roguelike deckbuilder about time" Target="[INSTALLFOLDER]ChronoDeck.exe" WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="RemoveProgramMenuDir" Directory="ProgramMenuDir" On="uninstall" />
+      <RegistryValue Root="HKLM" Key="Software\ChronoDeck" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <Component Id="DesktopShortcut" Directory="DesktopFolder">
+      <Shortcut Id="DesktopShortcut" Name="ChronoDeck" Description="ChronoDeck — roguelike deckbuilder about time" Target="[INSTALLFOLDER]ChronoDeck.exe" WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue Root="HKLM" Key="Software\ChronoDeck" Name="desktop_shortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="ChronoDeckFeature" Title="ChronoDeck" Level="1">
+      <ComponentGroupRef Id="ChronoDeckApp" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+  </Package>
+</Wix>

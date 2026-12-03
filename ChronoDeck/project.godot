@@ -1,0 +1,27 @@
+; ChronoDeck — Konfiguration
+config_version=5
+
+[application]
+config/name="ChronoDeck"
+run/main_scene="res://scenes/main.tscn"
+config/description="ChronoDeck — Ein roguelike Deckbau-Kartenspiel über Zeit, Reue und den Preis des Neuanfangs."
+config/features=PackedStringArray("4.3", "Mobile")
+config/icon="res://icon.svg"
+
+[autoload]
+Game="*res://scripts/autoload/game.gd"
+Audio="*res://scripts/autoload/audio.gd"
+Net="*res://scripts/net/net_manager.gd"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+
+[physics]
+common/physics_ticks_per_second=60

@@ -1,0 +1,29 @@
+app-id: org.chronodeck.ChronoDeck
+runtime: org.freedesktop.Platform
+runtime-version: '23.08'
+sdk: org.freedesktop.Sdk
+command: chronodeck
+finish-args:
+  - --share=ipc
+  - --socket=x11
+  - --socket=wayland
+  - --device=dri
+  - --socket=pulseaudio
+  - --share=network
+cleanup-commands:
+  - chmod 755 /app/bin/chronodeck
+modules:
+  - name: chronodeck
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 ChronoDeck.x86_64 /app/bin/chronodeck
+      - install -Dm644 chronodeck.desktop /app/share/applications/org.chronodeck.ChronoDeck.desktop
+      - install -Dm644 chronodeck.png /app/share/icons/hicolor/512x512/apps/org.chronodeck.ChronoDeck.png
+      - install -Dm644 chronodeck.png /app/share/icons/512x512/apps/org.chronodeck.ChronoDeck.png
+    sources:
+      - type: file
+        path: ChronoDeck.x86_64
+      - type: file
+        path: chronodeck.desktop
+      - type: file
+        path: chronodeck.png

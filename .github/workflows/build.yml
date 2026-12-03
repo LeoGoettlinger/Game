@@ -1,0 +1,280 @@
+name: Build & Package
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.3"
+  GAME_VERSION: "1.2.0"
+  CLOUDFLARED_VERSION: "2026.11.2"
+
+jobs:
+  # --------------------------------------------------------------- Tests als Gate
+  test:
+    name: Tests (Gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: JSON-Validierung
+        run: python3 .github/scripts/validate_data.py
+      - name: Cache Godot Engine
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: .godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+      - name: Godot herunterladen
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .godot-cache
+          curl -fSL --retry 3 -o .godot-cache/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          cd .godot-cache && unzip -oq godot.zip && rm godot.zip && chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
+      - name: Import-Check (baut Klassen-Cache)
+        run: ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit > import_output.log 2>&1; code=$?; if [ $code -ne 0 ]; then head -12 import_output.log | sed 's/^/::error::/'; exit $code; fi
+      - name: Headless Tests
+        run: |
+          set +e
+          ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd > test_output.log 2>&1
+          code=$?
+          cat test_output.log
+          if [ $code -ne 0 ]; then
+            echo "---- Fehlgeschlagene Assertions ----"
+            grep -E "✗|ERGEBNIS" test_output.log | sed 's/^/::error::/'
+            echo "---- Log-Kopf ----"
+            grep -v "^$" test_output.log | head -6 | sed 's/^/::error::/'
+            exit $code
+          fi
+
+  # --------------------------------------------------------------- Windows: EXE + MSI
+  windows:
+    name: Windows (EXE + MSI)
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: cloudflared herunterladen (Windows, gebündelt im Spiel)
+        shell: pwsh
+        run: |
+          $dest = "ChronoDeck\bundled\cloudflared\windows"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $url = "https://github.com/cloudflare/cloudflared/releases/download/$env:CLOUDFLARED_VERSION/cloudflared-windows-amd64.exe"
+          Invoke-WebRequest -Uri $url -OutFile "$dest\cloudflared.exe"
+          if ((Get-Item "$dest\cloudflared.exe").Length -lt 10MB) { "::error::cloudflared-Download zu klein"; exit 1 }
+      - name: Godot + Export-Templates herunterladen
+        shell: pwsh
+        run: |
+          $base = "https://github.com/godotengine/godot/releases/download/${env:GODOT_VERSION}-stable"
+          Invoke-WebRequest -Uri "$base/Godot_v${env:GODOT_VERSION}-stable_win64.exe.zip" -OutFile godot.zip
+          Expand-Archive -Force godot.zip -DestinationPath godot
+          Invoke-WebRequest -Uri "$base/Godot_v${env:GODOT_VERSION}-stable_export_templates.tpz" -OutFile templates.tpz
+          Expand-Archive -Force templates.tpz -DestinationPath templates
+          $dest = "$env:APPDATA\Godot\export_templates\${env:GODOT_VERSION}.stable"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $tdir = Split-Path -Parent (Get-ChildItem -Recurse -Filter "windows_release_x86_64.exe" templates | Select-Object -First 1).FullName
+          Copy-Item -Recurse "$tdir\*" $dest
+      - name: Export (Release)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path ChronoDeck\build\windows | Out-Null
+          $godot = ".\godot\Godot_v${env:GODOT_VERSION}-stable_win64.exe"
+          if (!(Test-Path $godot)) { Get-ChildItem -Recurse godot | Select-Object -First 20 | ForEach-Object { "::error::godot-dir: $($_.FullName)" }; exit 1 }
+          $out = (& $godot --headless --path ChronoDeck --import --quit 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0) { $out -split "`n" | Select-Object -Last 12 | ForEach-Object { "::error::import: $_" }; exit 1 }
+          $out = (& $godot --headless --path ChronoDeck --export-release "Windows Desktop" "$env:GITHUB_WORKSPACE\ChronoDeck\build\windows\ChronoDeck.exe" 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0) { $out -split "`n" | Select-Object -Last 12 | ForEach-Object { "::error::export: $_" }; exit 1 }
+          if (!(Test-Path "ChronoDeck\build\windows\ChronoDeck.exe")) { "::error::ChronoDeck.exe wurde nicht erzeugt"; exit 1 }
+      - name: WiX installieren (MSI-Werkzeug)
+        shell: pwsh
+        run: |
+          $out = (dotnet tool install --global wix --version 5.0.2 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0) { $out -split "`n" | Select-Object -Last 10 | ForEach-Object { "::error::wix-install: $_" }; exit 1 }
+      - name: MSI bauen
+        shell: pwsh
+        run: |
+          $stage = "ChronoDeck\build\msi"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item ChronoDeck\build\windows\ChronoDeck.exe $stage
+          Copy-Item ChronoDeck\tools\packaging\chronodeck.wxs $stage
+          Push-Location $stage
+          $out = (wix build -arch x64 chronodeck.wxs -o ChronoDeck-${env:GAME_VERSION}-Setup.msi 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0) { $out -split "`n" | Select-Object -Last 12 | ForEach-Object { "::error::wix: $_" }; exit 1 }
+          Pop-Location
+          Move-Item "$stage\ChronoDeck-${env:GAME_VERSION}-Setup.msi" "ChronoDeck\build\windows\"
+      - name: Artefakte hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChronoDeck-Windows
+          path: |
+            ChronoDeck/build/windows/ChronoDeck.exe
+            ChronoDeck/build/windows/ChronoDeck-${{ env.GAME_VERSION }}-Setup.msi
+          retention-days: 90
+
+  # --------------------------------------------------------------- macOS: DMG
+  macos:
+    name: macOS (DMG)
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: cloudflared herunterladen (macOS universal-pck, beide Architekturen)
+        run: |
+          mkdir -p ChronoDeck/bundled/cloudflared/darwin-amd64 ChronoDeck/bundled/cloudflared/darwin-arm64
+          curl -fSL --retry 3 -o cf-amd64.tgz "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-darwin-amd64.tgz"
+          tar -xzf cf-amd64.tgz -C ChronoDeck/bundled/cloudflared/darwin-amd64
+          curl -fSL --retry 3 -o cf-arm64.tgz "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-darwin-arm64.tgz"
+          tar -xzf cf-arm64.tgz -C ChronoDeck/bundled/cloudflared/darwin-arm64
+          for f in ChronoDeck/bundled/cloudflared/darwin-amd64/cloudflared ChronoDeck/bundled/cloudflared/darwin-arm64/cloudflared; do
+            test -s "$f" || { echo "::error::$f fehlt oder ist leer"; exit 1; }
+            chmod +x "$f"
+          done
+      - name: Godot + Export-Templates herunterladen
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fSL --retry 3 -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          unzip -oq godot.zip
+          curl -fSL --retry 3 -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -oq templates.tpz -d templates
+          dest="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          tdir=$(dirname "$(find templates -name 'macos.zip' | head -1)")
+          cp -R "$tdir"/* "$dest/"
+          if [ ! -f "$dest/macos.zip" ]; then echo "::error::macos.zip FEHLT im Template-Verzeichnis"; exit 1; fi
+      - name: Export (Release, universal)
+        run: |
+          mkdir -p ChronoDeck/build/macos
+          set +e
+          "./Godot.app/Contents/MacOS/Godot" --headless --path ChronoDeck --import --quit > import.log 2>&1
+          if [ $? -ne 0 ]; then tail -12 import.log | sed 's/^/::error::/'; exit 1; fi
+          "./Godot.app/Contents/MacOS/Godot" --headless --path ChronoDeck --export-release "macOS" "$GITHUB_WORKSPACE/ChronoDeck/build/macos/ChronoDeck.app" > export.log 2>&1
+          if [ $? -ne 0 ]; then tail -12 export.log | sed 's/^/::error::/'; exit 1; fi
+      - name: DMG erstellen
+        run: |
+          hdiutil create -volname "ChronoDeck" -srcfolder ChronoDeck/build/macos/ChronoDeck.app -ov -format UDZO "ChronoDeck/build/macos/ChronoDeck-${GAME_VERSION}.dmg"
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChronoDeck-macOS
+          path: ChronoDeck/build/macos/ChronoDeck-${{ env.GAME_VERSION }}.dmg
+          retention-days: 90
+
+  # --------------------------------------------------------------- Linux: AppImage + DEB + Flatpak
+  linux:
+    name: Linux (AppImage + DEB + Flatpak)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: cloudflared herunterladen (Linux)
+        run: |
+          mkdir -p ChronoDeck/bundled/cloudflared/linux
+          curl -fSL --retry 3 -o ChronoDeck/bundled/cloudflared/linux/cloudflared "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64"
+          test -s ChronoDeck/bundled/cloudflared/linux/cloudflared || { echo "::error::cloudflared-Download fehlgeschlagen"; exit 1; }
+          chmod +x ChronoDeck/bundled/cloudflared/linux/cloudflared
+      - name: Godot + Export-Templates herunterladen
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fSL --retry 3 -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -oq godot.zip && chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          curl -fSL --retry 3 -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -oq templates.tpz -d templates
+          dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          tdir=$(dirname "$(find templates -name 'linux_release.x86_64' | head -1)")
+          cp -R "$tdir"/* "$dest/"
+          if [ ! -f "$dest/linux_release.x86_64" ]; then echo "::error::linux_release.x86_64 FEHLT im Template-Verzeichnis"; exit 1; fi
+      - name: Export (Release, Linux/X11)
+        run: |
+          mkdir -p ChronoDeck/build/linux
+          set +e
+          ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit > import.log 2>&1
+          if [ $? -ne 0 ]; then tail -12 import.log | sed 's/^/::error::/'; exit 1; fi
+          ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --export-release "Linux/X11" "$GITHUB_WORKSPACE/ChronoDeck/build/linux/ChronoDeck.x86_64" > export.log 2>&1
+          if [ $? -ne 0 ]; then tail -12 export.log | sed 's/^/::error::/'; exit 1; fi
+          chmod +x ChronoDeck/build/linux/ChronoDeck.x86_64
+      - name: AppImage bauen
+        run: |
+          curl -fSL --retry 3 -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool
+          set +e
+          ChronoDeck/tools/packaging/build_appimage.sh ChronoDeck/build/linux/ChronoDeck.x86_64 ChronoDeck/assets/textures/app_icon.png ./appimagetool "ChronoDeck/build/linux/ChronoDeck-${GAME_VERSION}-x86_64.AppImage" > appimage.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then cat appimage.log | tail -20 | sed 's/^/::error::/'; exit $code; fi
+          cat appimage.log
+      - name: DEB bauen
+        run: |
+          set +e
+          ChronoDeck/tools/packaging/build_deb.sh "$GAME_VERSION" ChronoDeck/build/linux/ChronoDeck.x86_64 ChronoDeck/assets/textures/app_icon.png ChronoDeck/build/deb > deb.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then cat deb.log | tail -20 | sed 's/^/::error::/'; exit $code; fi
+          cat deb.log
+          cp "ChronoDeck/build/deb/chronodeck_${GAME_VERSION}_amd64.deb" ChronoDeck/build/linux/
+      - name: Flatpak bauen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install -y --user flathub org.freedesktop.Platform//23.08 org.freedesktop.Sdk//23.08
+          staging="$RUNNER_TEMP/flatpak"
+          mkdir -p "$staging"
+          cp ChronoDeck/build/linux/ChronoDeck.x86_64 "$staging/"
+          cp ChronoDeck/assets/textures/app_icon.png "$staging/chronodeck.png"
+          cp ChronoDeck/tools/packaging/chronodeck-flatpak.desktop "$staging/chronodeck.desktop"
+          cp ChronoDeck/tools/packaging/org.chronodeck.ChronoDeck.yaml "$staging/"
+          cd "$staging"
+          flatpak-builder --force-clean --repo=repo --state-dir=. flatpak-build org.chronodeck.ChronoDeck.yaml > flatpak.log 2>&1 || { tail -15 flatpak.log | sed 's/^/::error::/'; exit 1; }
+          flatpak build-bundle repo "ChronoDeck-${GAME_VERSION}.flatpak" org.chronodeck.ChronoDeck
+          cp "ChronoDeck-${GAME_VERSION}.flatpak" "$GITHUB_WORKSPACE/ChronoDeck/build/linux/"
+      - name: Artefakte hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChronoDeck-Linux
+          path: ChronoDeck/build/linux/
+          retention-days: 90
+
+  # --------------------------------------------------------------- Release (nur bei Tags v*)
+  release:
+    name: GitHub Release
+    needs: [windows, macos, linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Artefakte herunterladen
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: RELEASE_NOTES aus Tag ableiten
+        run: |
+          echo "ChronoDeck ${GITHUB_REF_NAME}" > RELEASE_NOTES.md
+          echo "" >> RELEASE_NOTES.md
+          echo "Roguelike Deckbuilder über Zeit, Reue und Neuanfang." >> RELEASE_NOTES.md
+          echo "" >> RELEASE_NOTES.md
+          echo "**Downloads**" >> RELEASE_NOTES.md
+          echo "- Windows: ChronoDeck.exe (portabel) + MSI-Installer" >> RELEASE_NOTES.md
+          echo "- macOS: DMG (unsigniert — per Rechtsklick öffnen)" >> RELEASE_NOTES.md
+          echo "- Linux: AppImage, DEB (Debian/Ubuntu), Flatpak" >> RELEASE_NOTES.md
+      - name: Release-Diagnose
+        run: |
+          find dist -type f | sed 's/^/::error::dist: /'
+      - name: Release erstellen und Pakete anhängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "ChronoDeck ${GITHUB_REF_NAME}" \
+            --notes-file RELEASE_NOTES.md \
+            dist/ChronoDeck-Windows/ChronoDeck.exe \
+            dist/ChronoDeck-Windows/ChronoDeck-${GAME_VERSION}-Setup.msi \
+            dist/ChronoDeck-macOS/ChronoDeck-${GAME_VERSION}.dmg \
+            dist/ChronoDeck-Linux/ChronoDeck-${GAME_VERSION}-x86_64.AppImage \
+            dist/ChronoDeck-Linux/chronodeck_${GAME_VERSION}_amd64.deb \
+            dist/ChronoDeck-Linux/ChronoDeck-${GAME_VERSION}.flatpak > release.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then tail -12 release.log | sed 's/^/::error::/'; exit $code; fi
+          cat release.log

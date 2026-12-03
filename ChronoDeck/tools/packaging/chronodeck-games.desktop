@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ChronoDeck
+GenericName=Roguelike Deckbuilder
+Comment=Ein roguelike Deckbau-Kartenspiel über Zeit, Reue und den Preis des Neuanfangs
+Exec=/usr/games/chronodeck
+Icon=chronodeck
+Terminal=false
+Categories=Game;CardGame;StrategyGame;
+Keywords=cards;deckbuilder;roguelike;time;card;
+StartupNotify=true

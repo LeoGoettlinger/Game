@@ -1,0 +1,57 @@
+{
+  "folding_clock": {
+    "title": "Die faltende Uhr",
+    "icon": "rewind",
+    "text": "Eine uralte Uhr liegt im Gras und tickt rückwärts. Ihr Gehäuse pulsiert im Takt deines Herzschlags.",
+    "choices": [
+      {"text": "Öffne sie (2 Fragmente, 5 Schaden)", "effects": [{"kind": "fragment", "amount": 2}, {"kind": "self_damage", "amount": 5}]},
+      {"text": "Zerschlage sie (40 Gold)", "effects": [{"kind": "gold", "amount": 40}]},
+      {"text": "Gehe weiter", "effects": []}
+    ]
+  },
+  "mirror_merchant": {
+    "title": "Der Spiegelhändler",
+    "icon": "gem",
+    "text": "Ein Händler aus poliertem Quecksilber bietet dir eine Karte aus einer Zeitlinie an, die niemals existierte. 'Fünfzig Münzen, Freund des Verfluchten.'",
+    "choices": [
+      {"text": "Kaufen (−50 Gold)", "effects": [{"kind": "gold", "amount": -50}, {"kind": "card", "amount": 1}], "requires": {"gold": 50}},
+      {"text": "Höflich ablehnen", "effects": [{"kind": "heal", "amount": 4}]}
+    ]
+  },
+  "broken_sundial": {
+    "title": "Die zerbrochene Sonnenuhr",
+    "icon": "gear",
+    "text": "Im Schatten einer Ruine ruht eine verbeulte Sonnenuhr. In ihrem Gnomon steckt ein Relikt aus der ersten Stunde der Welt.",
+    "choices": [
+      {"text": "Relikt bergen (8 Schaden)", "effects": [{"kind": "self_damage", "amount": 8}, {"kind": "relic", "amount": 1}]},
+      {"text": "Im Schatten rasten (10 Heilung)", "effects": [{"kind": "heal", "amount": 10}]}
+    ]
+  },
+  "echo_chamber": {
+    "title": "Der Echo-Tunnel",
+    "icon": "spiral",
+    "text": "Deine Stimme kehrt zu dir zurück — älter, müder, vertrauter. Das Echo weiß, was du hierher geführt hat. Es murmelt Wissen in dein Ohr.",
+    "choices": [
+      {"text": "Vernimm das Echo", "effects": [{"kind": "fragment", "amount": 2}]},
+      {"text": "Das Echo ignorieren", "effects": []}
+    ]
+  },
+  "forgotten_library": {
+    "title": "Die vergessene Bibliothek",
+    "icon": "scroll",
+    "text": "Staubige Regale, Bücher in Sprachen ohne Alphabete. Eins von ihnen ist mit deinem eigenen Namen katalogisiert — Bündige Notizen aus der Zukunft.",
+    "choices": [
+      {"text": "Die Notizen studieren (1 Karte aufwerten)", "effects": [{"kind": "upgrade_random", "amount": 1}]},
+      {"text": "Ein Buch stehlen (30 Gold, 6 Schaden)", "effects": [{"kind": "gold", "amount": 30}, {"kind": "self_damage", "amount": 6}]}
+    ]
+  },
+  "rewind_well": {
+    "title": "Der Rückspul-Brunnen",
+    "icon": "drop",
+    "text": "Ein Brunnen, in dem das Wasser von unten nach oben fällt. Münzen am Grund leuchten wie Sterne, die es nicht mehr gibt.",
+    "choices": [
+      {"text": "Werfe eine Münze ein (−20 Gold, 3 Fragmente)", "effects": [{"kind": "gold", "amount": -20}, {"kind": "fragment", "amount": 3}], "requires": {"gold": 20}},
+      {"text": "Trinke vom Wasser (6 Heilung, −1 Fragment)", "effects": [{"kind": "heal", "amount": 6}, {"kind": "fragment", "amount": -1}]}
+    ]
+  }
+}

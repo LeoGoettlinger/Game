@@ -1,0 +1,66 @@
+name: Tests
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.3"
+
+jobs:
+  test:
+    name: Headless Test-Suite (godot --headless)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JSON- und Asset-Validierung (Python)
+        run: python3 .github/scripts/validate_data.py
+
+      - name: Cache Godot Engine
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: .godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Godot ${{ env.GODOT_VERSION }} herunterladen
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .godot-cache
+          curl -fSL --retry 3 -o .godot-cache/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          cd .godot-cache && unzip -oq godot.zip && rm godot.zip && chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
+
+      - name: Import-Check (Projekt lädt fehlerfrei)
+        run: |
+          set +e
+          ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit > import_output.log 2>&1
+          code=$?
+          grep -v "^$" import_output.log | head -12 | sed 's/^/::error::/'
+          exit $code
+
+      - name: Headless Tests ausführen
+        id: runtests
+        run: |
+          set +e
+          ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd > test_output.log 2>&1
+          code=$?
+          cat test_output.log
+          if [ $code -ne 0 ]; then
+            echo "---- Fehlgeschlagene Assertions ----"
+            grep -E "✗|ERGEBNIS" test_output.log | sed 's/^/::error::/'
+            echo "---- Log-Kopf ----"
+            grep -v "^$" test_output.log | head -6 | sed 's/^/::error::/'
+            exit $code
+          fi
+      - name: Testlog als Artefakt hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: test_output.log
+          retention-days: 7

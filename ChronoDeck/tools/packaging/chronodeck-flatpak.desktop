@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ChronoDeck
+GenericName=Roguelike Deckbuilder
+Comment=A roguelike deckbuilder about time, regret and redemption
+Exec=chronodeck
+Icon=org.chronodeck.ChronoDeck
+Terminal=false
+Categories=Game;CardGame;StrategyGame;
