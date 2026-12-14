@@ -339,6 +339,8 @@ func test_map_generator() -> void:
 		ok(valid_edges, "Seed %d: Kanten valide" % seed)
 	var final_map: Dictionary = MapGenerator.generate(42)
 	eq(MapGenerator.available_nodes(final_map, []).size(), 3, "Zu Beginn sind 3 Startknoten verfügbar")
+	var branch := {"edges": [[0, 1], [0, 2], [1, 3]]}
+	eq(MapGenerator.available_nodes(branch, [0, 1]), [3], "Alter Abzweig bleibt nach Pfadentscheidung geschlossen")
 
 # ---------------------------------------------------------------- Multiplayer-Hilfslogik
 func test_net_utils() -> void:
