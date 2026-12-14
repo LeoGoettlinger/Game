@@ -1,7 +1,10 @@
 """Startet das Spiel und zwei getrennte Prozesse pro Multiplayer-Modus."""
+import base64
 import os
 from pathlib import Path
 import re
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -25,6 +28,27 @@ def launch(tmp, name, *args):
     return process, log
 
 
+def diagnose_public_endpoint(code):
+    """Normal WebSocket handshake, independent of Godot's client implementation."""
+    hostname = f"{code}.trycloudflare.com"
+    try:
+        key = base64.b64encode(os.urandom(16)).decode("ascii")
+        with socket.create_connection((hostname, 443), timeout=5) as tcp:
+            with ssl.create_default_context().wrap_socket(tcp, server_hostname=hostname) as tls:
+                tls.sendall((f"GET / HTTP/1.1\r\nHost: {hostname}\r\n"
+                             "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                             f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode("ascii"))
+                with tls.makefile("rb") as response:
+                    status_line = response.readline(256).split()
+                status = status_line[1].decode("ascii") if len(status_line) >= 2 else "keine Antwort"
+                if not status.isdigit():
+                    status = "keine gültige HTTP-Antwort"
+                print(f"::notice::Öffentliche WebSocket-Probe: {status}", flush=True)
+    except (OSError, ValueError) as failure:
+        detail = str(failure).replace(hostname, "[Raumcode]")
+        print(f"::notice::Öffentliche WebSocket-Probe: {type(failure).__name__}: {detail}", flush=True)
+
+
 def run(mode):
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
@@ -46,6 +70,8 @@ def run(mode):
                     time.sleep(0.05)
                 if not (re.fullmatch(r"[a-z0-9-]{1,63}", port) if TUNNEL else port.isdigit()):
                     raise RuntimeError(f"{mode}: Host hat keinen Port gemeldet")
+                if TUNNEL:
+                    diagnose_public_endpoint(port)
                 if TLS:
                     cert, key = tmp / "cert.pem", tmp / "key.pem"
                     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
