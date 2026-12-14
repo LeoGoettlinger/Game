@@ -124,9 +124,11 @@ func _solo() -> void:
 
 func _host(mode: String, rendezvous: String, tunnel: bool) -> void:
 	if tunnel:
-		Net.host_tunnel_failed.connect(func(reason: String): check(false, reason))
+		Net.host_tunnel_failed.connect(func(reason: String):
+			check(false, reason.replace("\n", " · ")))
+		Net.host_tunnel_ready.connect(func(_code: String, _url: String): print("Cloudflare-Edge registriert"))
 		Net.host_match(mode)
-		if not await wait_for(func(): return not Net.room_code.is_empty() or failed, "Tunnel antwortet", 28000) or failed:
+		if not await wait_for(func(): return not Net.room_code.is_empty() or failed, "Tunnel antwortet", 43000) or failed:
 			return
 	else:
 		Net.mode = mode
@@ -135,7 +137,7 @@ func _host(mode: String, rendezvous: String, tunnel: bool) -> void:
 	var ready := FileAccess.open(rendezvous, FileAccess.WRITE)
 	ready.store_string(Net.room_code if tunnel else str(Net.port))
 	ready.close()
-	if not await wait_for(func(): return not Net.pending_peers.is_empty(), "Beitrittsanfrage angekommen", 25000 if tunnel else 8000):
+	if not await wait_for(func(): return not Net.pending_peers.is_empty(), "Beitrittsanfrage angekommen", 50000 if tunnel else 8000):
 		return
 	var pid: int = Net.pending_peers.keys()[0]
 	var disconnected := [false]
@@ -165,11 +167,28 @@ func _host(mode: String, rendezvous: String, tunnel: bool) -> void:
 
 func _guest(mode: String, address: String, tunnel: bool) -> void:
 	var observed_wrong := [false]
+	var connection_failed := [false]
+	Net.client_denied.connect(func(reason: String):
+		connection_failed[0] = true
+		print("Gast-Verbindungsdiagnose: " + reason.replace(address, "[Adresse]")))
 	Net.client_wrong_code.connect(func(left: int): observed_wrong[0] = left == 2)
-	var joining := Net.join_match(address, mode) if tunnel else Net._connect_client("ws://127.0.0.1:" + address)
-	if not check(joining, "Gast verbindet sich"):
-		return
-	if not await wait_for(func(): return Net.match_active, "Gast erhält Match-Start", 25000 if tunnel else 8000):
+	if tunnel:
+		# DNS und Routing des frisch registrierten öffentlichen Hostnamens können
+		# kurz nach der Edge-Registrierung noch nicht überall bereit sein.
+		for attempt in 3:
+			connection_failed[0] = false
+			if Net.join_match(address, mode):
+				var deadline := Time.get_ticks_msec() + 12000
+				while not Net.match_active and not connection_failed[0] and Time.get_ticks_msec() < deadline:
+					await get_tree().process_frame
+			if Net.match_active or not Net.my_pairing_code.is_empty():
+				break
+			Net.reset()
+			await get_tree().create_timer(2.0).timeout
+	else:
+		if not check(Net._connect_client("ws://127.0.0.1:" + address), "Gast verbindet sich"):
+			return
+	if not await wait_for(func(): return Net.match_active, "Gast erhält Match-Start"):
 		return
 	check(NetUtils.is_valid_pairing_code(Net.my_pairing_code), "Gast empfängt vierstelligen Code")
 	check(observed_wrong[0] and Net.client_authorized, "Fehlversuch und Freigabe empfangen")

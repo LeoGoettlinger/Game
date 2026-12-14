@@ -33,7 +33,7 @@ def run(mode):
             else:
                 ready = tmp / "port"
                 processes.append(launch(tmp, "host", "host", mode, str(ready), *BACKEND))
-                deadline = time.monotonic() + (32 if TUNNEL else 10)
+                deadline = time.monotonic() + (47 if TUNNEL else 10)
                 port = ""
                 while time.monotonic() < deadline and processes[0][0].poll() is None:
                     if ready.exists():
@@ -45,16 +45,18 @@ def run(mode):
                     raise RuntimeError(f"{mode}: Host hat keinen Port gemeldet")
                 processes.append(launch(tmp, "guest", "guest", mode, port, *BACKEND))
             for proc, _ in reversed(processes):
-                proc.wait(timeout=45)
+                proc.wait(timeout=65 if TUNNEL else 30)
         finally:
             for proc, log in processes:
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait()
                 text = log.read_text(errors="replace")
+                text = re.sub(r"[a-z0-9-]+\.trycloudflare\.com", "[Raumcode].trycloudflare.com", text)
+                text = re.sub(r"(?i)\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", "[ID]", text)
                 print(f"--- {mode}: {log.stem} (Exit {proc.returncode}) ---\n{text}")
                 for line in text.splitlines():
-                    if line.startswith("✗") or ERRORS.search(line):
+                    if line.startswith(("✗", "Gast-Verbindungsdiagnose:")) or ERRORS.search(line):
                         print(f"::error::{mode}/{log.stem}: {line}")
         return all(proc.returncode == 0 and not ERRORS.search(log.read_text(errors="replace"))
                    for proc, log in processes)
