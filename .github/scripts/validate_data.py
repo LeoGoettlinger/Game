@@ -64,6 +64,11 @@ expected_trees = int(counts["meta_trees"])
 if len(meta.get("trees", [])) != expected_trees:
     errors.append(f"Erwartete {expected_trees} Meta-Bäume (content_counts.json)")
 
+for category, entries in [("Ereignis", events.values()), ("Meta-Baum", meta.get("trees", []))]:
+    for entry in entries:
+        if not os.path.isfile(os.path.join(ROOT, "assets", "textures", f"icon_{entry.get('icon', '')}.png")):
+            errors.append(f"{category}: Fehlendes Icon {entry.get('icon')!r}")
+
 # Prüft dass alle in GDScript referenzierten Texturpfade existieren (einfache Regex-Suche)
 referenced = set()
 for dirpath, _, files in os.walk(os.path.join(ROOT, "scripts")):

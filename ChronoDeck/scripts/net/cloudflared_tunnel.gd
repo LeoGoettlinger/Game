@@ -25,6 +25,8 @@ var _stderr: FileAccess = null
 var _port: int = 0
 var _elapsed: float = 0.0
 var _ready_emitted: bool = false
+var _edge_connected := false
+var _room_code := ""
 var _buffers: Array[String] = ["", ""]
 
 ## Pfad zur cloudflared-Binary (extrahiert nach user://, falls gebündelt).
@@ -91,6 +93,8 @@ func start(port: int) -> void:
 	_port = port
 	_elapsed = 0.0
 	_ready_emitted = false
+	_edge_connected = false
+	_room_code = ""
 	_buffers = ["", ""]
 	var exe := ensure_binary()
 	if exe.is_empty():
@@ -145,6 +149,10 @@ func _handle_line(line: String) -> void:
 		return
 	tunnel_log_line.emit(line)
 	var code := NetUtils.parse_tunnel_url_line(line)
-	if not code.is_empty() and not _ready_emitted:
+	if not code.is_empty():
+		_room_code = code
+	if line.contains("Registered tunnel connection"):
+		_edge_connected = true
+	if not _ready_emitted and _edge_connected and not _room_code.is_empty():
 		_ready_emitted = true
-		tunnel_ready.emit(code, "https://%s.trycloudflare.com" % code)
+		tunnel_ready.emit(_room_code, "https://%s.trycloudflare.com" % _room_code)

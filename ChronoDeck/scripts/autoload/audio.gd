@@ -43,6 +43,8 @@ func _set_bus_db(bus_name: String, linear: float) -> void:
 		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(0.001, linear)))
 
 func play_music(track: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	if _current_music == track:
 		return
 	_current_music = track
@@ -63,6 +65,8 @@ func stop_music() -> void:
 	_music_player.stop()
 
 func play_sfx(name: String, pitch_var: float = 0.0) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	var path := "res://assets/audio/sfx_%s.wav" % name
 	if not ResourceLoader.exists(path):
 		return

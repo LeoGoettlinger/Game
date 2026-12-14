@@ -85,15 +85,26 @@ func _solo() -> void:
 	key(KEY_1)
 	check(Game.run["deck"].size() == deck_before + 1, "Belohnung per Tastatur ins Deck gelegt")
 	await get_tree().create_timer(0.8).timeout
+	Game.run["gold"] = 100
+	Game.run["hp"] = 10
 	app.show_shop()
 	await get_tree().process_frame
-	check(app.current.has_method("_buy_heal"), "Händler lädt")
+	app.current._buy_heal()
+	check(Game.run["gold"] < 100 and Game.run["hp"] > 10, "Händler verkauft Heilung")
+	var hp: int = Game.run["hp"]
 	app.show_rest()
 	await get_tree().process_frame
-	check(app.current.has_method("_on_heal"), "Raststätte lädt")
+	app.current._on_heal()
+	check(Game.run["hp"] > hp, "Lagerfeuer heilt")
+	await get_tree().create_timer(1.1).timeout
 	app.show_event({"type": "event"})
 	await get_tree().process_frame
 	check(not app.current._event.is_empty(), "Ereignis lädt")
+	for button in app.current.find_children("*", "Button", true, false):
+		if not button.disabled:
+			button.pressed.emit()
+			break
+	check(app.current._resolved, "Ereignisoption wird ausgeführt")
 	app.show_meta()
 	await get_tree().process_frame
 	var tree: Dictionary = DataStore.meta_trees()[0]
