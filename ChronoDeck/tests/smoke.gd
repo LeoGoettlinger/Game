@@ -81,6 +81,14 @@ func _solo() -> void:
 		Game.profile["reduce_fx"] = false
 		Game.load_profile()
 		check(Game.profile.get("reduce_fx", false), "Effekt-Einstellung gespeichert und neu geladen")
+	if check(Net._listen_local(), "Host-Port für Tunnel-Fehlertest geöffnet"):
+		var original_port: int = Net.port
+		var reported: Array[String] = []
+		Net.host_tunnel_failed.connect(func(reason: String): reported.append(reason), CONNECT_ONE_SHOT)
+		Net._on_tunnel_failed("Simulierter Cloudflare-Fehler (HTTP 429)")
+		check(Net.role == Net.ROLE_NONE and not reported.is_empty(), "Tunnel-Fehler setzt die Lobby zurück und wird gemeldet")
+		check(Net._listen_local() and Net.port == original_port, "Erneutes Hosten kann denselben Port nutzen")
+		Net.reset()
 	app.show_multiplayer()
 	await get_tree().process_frame
 	check(app.current is Control and not Net.match_active, "Multiplayer-Lobby lädt")

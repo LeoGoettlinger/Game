@@ -126,7 +126,10 @@ func _process(delta: float) -> void:
 	_drain_pipes()
 	if not OS.is_process_running(_pid):
 		stop()
-		tunnel_failed.emit("cloudflared wurde unerwartet beendet." + _failure_detail())
+		var reason := "cloudflared wurde unerwartet beendet."
+		if _last_error.contains("status 429"):
+			reason = "Cloudflare lehnt neue Räume vorübergehend ab (HTTP 429). Bitte später erneut versuchen."
+		tunnel_failed.emit(reason + _failure_detail())
 	elif not _ready_emitted and _elapsed > TUNNEL_URL_TIMEOUT:
 		stop()
 		tunnel_failed.emit("Timeout beim Aufbau des Cloudflare-Tunnels.\nPrüfe deine Internetverbindung." + _failure_detail())

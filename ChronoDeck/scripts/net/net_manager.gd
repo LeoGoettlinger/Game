@@ -200,7 +200,7 @@ func host_match(m: String) -> void:
 	_tunnel.name = "CloudflaredTunnel"
 	add_child(_tunnel)
 	_tunnel.tunnel_ready.connect(_on_tunnel_ready)
-	_tunnel.tunnel_failed.connect(func(reason: String) -> void: host_tunnel_failed.emit(reason))
+	_tunnel.tunnel_failed.connect(_on_tunnel_failed)
 	_tunnel.tunnel_log_line.connect(func(_line: String) -> void: pass)
 	_tunnel.start(port)
 
@@ -214,6 +214,11 @@ func _listen_local() -> bool:
 			role = ROLE_HOST
 			return true
 	return false
+
+func _on_tunnel_failed(reason: String) -> void:
+	if not match_active:
+		reset()
+	host_tunnel_failed.emit(reason)
 
 func _on_tunnel_ready(code: String, full_url: String) -> void:
 	room_code = code

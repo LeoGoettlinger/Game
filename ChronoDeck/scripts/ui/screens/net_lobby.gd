@@ -321,6 +321,15 @@ func _on_host_ready(code: String, full_url: String) -> void:
 	_set_status("Tunnel bereit · Warte auf Gast …")
 
 func _on_host_failed(reason: String) -> void:
+	_tunnel_code = ""
+	if is_instance_valid(_code_big):
+		_code_big.text = "—"
+	if is_instance_valid(_url_small):
+		_url_small.text = ""
+	if is_instance_valid(_confirm_panel):
+		_confirm_panel.hide()
+	if is_instance_valid(_start_btn):
+		_start_btn.hide()
 	_set_status(reason)
 
 func _on_pending_join(peer_id: int) -> void:
