@@ -21,6 +21,7 @@ func _initialize() -> void:
 	test_defeat()
 	test_phoenix_feather()
 	test_new_content()
+	test_all_combat_content()
 	test_map_generator()
 	test_net_utils()
 	print("")
@@ -265,9 +266,34 @@ func test_new_content() -> void:
 	ok(DataStore.enemies().has("rift_herald"), "Rift-Herold definiert")
 	ok(DataStore.enemies()["rift_herald"]["tier"] == "elite", "Rift-Herold ist Elite")
 
+func test_all_combat_content() -> void:
+	print("[Smoke-Test aller Kampfinhalte]")
+	for id in DataStore.cards():
+		for upgraded in [false, true]:
+			var engine := CombatEngine.new()
+			engine.new_combat(_player(500, 4), [{"id": id, "upgraded": upgraded}], [], ["chronos_warden"], 42)
+			engine.start()
+			ok(engine.play_card(0, 0), "Karte %s spielbar (aufgewertet: %s)" % [id, upgraded])
+			ok(int(engine.get_state()["player"]["energy"]) >= 0, "Karte %s: keine negative Energie" % id)
+	for id in DataStore.enemies():
+		var engine := CombatEngine.new()
+		engine.new_combat(_player(5000, 4), _deck(["guard", "strike"]), [], [id], 42)
+		engine.start()
+		for turn in DataStore.enemies()[id]["moves"].size() + 2:
+			ok(not engine.get_enemy_intent(0).is_empty(), "%s: Absicht in Runde %d sichtbar" % [id, turn + 1])
+			engine.end_turn()
+		ok(not engine.is_over(), "%s: Gegner-Zugfolge vollständig ausgeführt" % id)
+	for id in DataStore.relics():
+		var engine := CombatEngine.new()
+		engine.new_combat(_player(500, 4), _deck(["strike", "guard"]), [id], ["chronos_warden"], 42)
+		engine.start()
+		ok(engine.play_card(_find_hand_index(engine, "strike"), 0), "Relikt %s: Spielzug möglich" % id)
+		engine.end_turn()
+		ok(engine.rewind(), "Relikt %s: Rückspulen möglich" % id)
+
 func test_map_generator() -> void:
 	print("[Kartengenerator]")
-	for seed in [1, 7, 42, 1337, 99999]:
+	for seed in range(1, 129):
 		var map: Dictionary = MapGenerator.generate(seed)
 		var boss_count := 0
 		var starts := 0
@@ -284,8 +310,6 @@ func test_map_generator() -> void:
 		ok(boss_count == 1, "Seed %d: genau 1 Bossknoten" % seed)
 		ok(starts == 3, "Seed %d: 3 Startknoten" % seed)
 		# BFS von allen Startknoten zum Boss
-		var parent_floor := {}
-		var can_reach := {}
 		var edges: Array = map["edges"]
 		var target := -1
 		for n in map["nodes"]:
@@ -304,9 +328,9 @@ func test_map_generator() -> void:
 					changed = true
 		var all_starts_reach := true
 		for n in map["nodes"]:
-			if int(n["floor"]) == 0 and not reachable.has(int(n["id"])):
+			if not reachable.has(int(n["id"])):
 				all_starts_reach = false
-		ok(all_starts_reach, "Seed %d: Boss von allen Startknoten erreichbar" % seed)
+		ok(all_starts_reach, "Seed %d: Boss von allen Knoten erreichbar" % seed)
 		# Keine ungültigen Kanten
 		var valid_edges := true
 		for e in edges:

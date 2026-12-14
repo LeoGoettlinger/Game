@@ -148,7 +148,17 @@ func _solo() -> void:
 	Game.end_run("defeat")
 	app.show_end("defeat")
 	await get_tree().process_frame
-	check(not Game.has_run and Game.last_run_result == "defeat", "Laufende und Ergebnisbildschirm")
+	check(not Game.has_run and Game.last_run_result == "defeat", "Niederlage und Ergebnisbildschirm")
+	var wins: int = Game.profile["wins"]
+	Game.start_new_run(12345, false)
+	Game.run["deck"] = [{"id": "strike", "upgraded": false}]
+	app.show_combat({"type": "boss"})
+	await get_tree().process_frame
+	app.current.engine.get_state()["enemies"][0]["hp"] = 1
+	key(KEY_1)
+	await wait_for(func(): return Game.last_run_result == "victory", "Boss-Sieg beendet den Lauf")
+	check(not Game.has_run and Game.profile["wins"] == wins + 1, "Boss-Sieg wird im Profil verbucht")
+	await capture("05-boss-sieg")
 
 func _host(mode: String, rendezvous: String, tunnel: bool) -> void:
 	if tunnel:
