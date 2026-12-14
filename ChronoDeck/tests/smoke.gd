@@ -15,9 +15,9 @@ func _run() -> void:
 	if args.is_empty():
 		await _solo()
 	elif args[0] == "host":
-		await _host(args[1], args[2])
+		await _host(args[1], args[2], args.has("tunnel"))
 	elif args[0] == "guest":
-		await _guest(args[1], args[2])
+		await _guest(args[1], args[2], args.has("tunnel"))
 	else:
 		check(false, "Unbekannter Testmodus")
 	Net.reset()
@@ -30,8 +30,8 @@ func check(ok: bool, label: String) -> bool:
 		failed = true
 	return ok
 
-func wait_for(condition: Callable, label: String) -> bool:
-	var deadline := Time.get_ticks_msec() + 8000
+func wait_for(condition: Callable, label: String, timeout_ms: int = 8000) -> bool:
+	var deadline := Time.get_ticks_msec() + timeout_ms
 	while not condition.call() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	return check(condition.call(), label)
@@ -104,14 +104,20 @@ func _solo() -> void:
 	await get_tree().process_frame
 	check(not Game.has_run and Game.last_run_result == "defeat", "Laufende und Ergebnisbildschirm")
 
-func _host(mode: String, rendezvous: String) -> void:
-	Net.mode = mode
-	if not check(Net._listen_local(), "Host lauscht auf Loopback"):
-		return
+func _host(mode: String, rendezvous: String, tunnel: bool) -> void:
+	if tunnel:
+		Net.host_tunnel_failed.connect(func(reason: String): check(false, reason))
+		Net.host_match(mode)
+		if not await wait_for(func(): return not Net.room_code.is_empty() or failed, "Tunnel antwortet", 28000) or failed:
+			return
+	else:
+		Net.mode = mode
+		if not check(Net._listen_local(), "Host lauscht auf Loopback"):
+			return
 	var ready := FileAccess.open(rendezvous, FileAccess.WRITE)
-	ready.store_string(str(Net.port))
+	ready.store_string(Net.room_code if tunnel else str(Net.port))
 	ready.close()
-	if not await wait_for(func(): return not Net.pending_peers.is_empty(), "Beitrittsanfrage angekommen"):
+	if not await wait_for(func(): return not Net.pending_peers.is_empty(), "Beitrittsanfrage angekommen", 25000 if tunnel else 8000):
 		return
 	var pid: int = Net.pending_peers.keys()[0]
 	var disconnected := [false]
@@ -139,12 +145,13 @@ func _host(mode: String, rendezvous: String) -> void:
 			return
 		await wait_for(func(): return disconnected[0], "VS-Gast getrennt")
 
-func _guest(mode: String, port: String) -> void:
+func _guest(mode: String, address: String, tunnel: bool) -> void:
 	var observed_wrong := [false]
 	Net.client_wrong_code.connect(func(left: int): observed_wrong[0] = left == 2)
-	if not check(Net._connect_client("ws://127.0.0.1:" + port), "Gast verbindet sich"):
+	var joining := Net.join_match(address, mode) if tunnel else Net._connect_client("ws://127.0.0.1:" + address)
+	if not check(joining, "Gast verbindet sich"):
 		return
-	if not await wait_for(func(): return Net.match_active, "Gast erhält Match-Start"):
+	if not await wait_for(func(): return Net.match_active, "Gast erhält Match-Start", 25000 if tunnel else 8000):
 		return
 	check(NetUtils.is_valid_pairing_code(Net.my_pairing_code), "Gast empfängt vierstelligen Code")
 	check(observed_wrong[0] and Net.client_authorized, "Fehlversuch und Freigabe empfangen")

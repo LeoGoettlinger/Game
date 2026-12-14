@@ -47,7 +47,7 @@ func play_music(track: String) -> void:
 		return
 	_current_music = track
 	var path := "res://assets/audio/music_%s.wav" % track
-	if not FileAccess.file_exists(path):
+	if not ResourceLoader.exists(path):
 		_music_player.stop()
 		return
 	var stream := load(path) as AudioStreamWAV
@@ -64,7 +64,7 @@ func stop_music() -> void:
 
 func play_sfx(name: String, pitch_var: float = 0.0) -> void:
 	var path := "res://assets/audio/sfx_%s.wav" % name
-	if not FileAccess.file_exists(path):
+	if not ResourceLoader.exists(path):
 		return
 	var stream := load(path) as AudioStreamWAV
 	if stream == null:

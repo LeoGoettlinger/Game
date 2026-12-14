@@ -50,11 +50,12 @@ func _build() -> void:
 		else:
 			vs_text = Net.vs_result_label()
 			if vs_text.is_empty():
-				vs_text = "VS — Duell entschieden"
+				vs_text = "VS — Warte auf das Ergebnis des Gegners …"
 		var vs_label := UI.make_centered_label(vs_text, 22, UI.GOLD)
 		vs_label.position = Vector2(0, 290)
 		vs_label.size = Vector2(1280, 34)
 		add_child(vs_label)
+		Net.vs_match_finished.connect(func(_outcome: String): vs_label.text = Net.vs_result_label())
 
 	# Statistiken
 	var stats_panel := PanelContainer.new()

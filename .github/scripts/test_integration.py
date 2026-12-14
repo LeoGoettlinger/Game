@@ -9,6 +9,8 @@ import time
 
 ERRORS = re.compile(r"(?:^|\s)(?:SCRIPT ERROR|ERROR|FATAL):", re.M)
 GODOT = str(Path(sys.argv[1]).resolve())
+TUNNEL = "--tunnel" in sys.argv[2:]
+BACKEND = ["tunnel"] if TUNNEL else []
 BASE = [GODOT, "--headless", "--path", "ChronoDeck", "res://tests/smoke.tscn"]
 
 
@@ -30,8 +32,8 @@ def run(mode):
                 processes.append(launch(tmp, "solo"))
             else:
                 ready = tmp / "port"
-                processes.append(launch(tmp, "host", "host", mode, str(ready)))
-                deadline = time.monotonic() + 10
+                processes.append(launch(tmp, "host", "host", mode, str(ready), *BACKEND))
+                deadline = time.monotonic() + (32 if TUNNEL else 10)
                 port = ""
                 while time.monotonic() < deadline and processes[0][0].poll() is None:
                     if ready.exists():
@@ -39,11 +41,11 @@ def run(mode):
                         if port:
                             break
                     time.sleep(0.05)
-                if not port.isdigit():
+                if not (re.fullmatch(r"[a-z0-9-]{1,63}", port) if TUNNEL else port.isdigit()):
                     raise RuntimeError(f"{mode}: Host hat keinen Port gemeldet")
-                processes.append(launch(tmp, "guest", "guest", mode, port))
+                processes.append(launch(tmp, "guest", "guest", mode, port, *BACKEND))
             for proc, _ in reversed(processes):
-                proc.wait(timeout=30)
+                proc.wait(timeout=45)
         finally:
             for proc, log in processes:
                 if proc.poll() is None:
@@ -51,9 +53,12 @@ def run(mode):
                     proc.wait()
                 text = log.read_text(errors="replace")
                 print(f"--- {mode}: {log.stem} (Exit {proc.returncode}) ---\n{text}")
+                for line in text.splitlines():
+                    if line.startswith("✗") or ERRORS.search(line):
+                        print(f"::error::{mode}/{log.stem}: {line}")
         return all(proc.returncode == 0 and not ERRORS.search(log.read_text(errors="replace"))
                    for proc, log in processes)
 
 
-results = [run(mode) for mode in ("solo", "coop", "vs")]
+results = [run(mode) for mode in (("coop", "vs") if TUNNEL else ("solo", "coop", "vs"))]
 sys.exit(0 if all(results) else 1)

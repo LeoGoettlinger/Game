@@ -93,7 +93,7 @@ func rpc_client_hello() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_vs_progress(snapshot: Dictionary) -> void:
-	if role != ROLE_HOST or not _is_authorized_sender():
+	if role != ROLE_HOST or not match_active or mode != "vs" or not _is_authorized_sender():
 		return
 	vs_opponent = snapshot.duplicate(true)
 	vs_progress_updated.emit(vs_opponent)
@@ -101,6 +101,8 @@ func rpc_vs_progress(snapshot: Dictionary) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_vs_finish(summary: Dictionary) -> void:
 	# Symmetrisch: beide Seiten vergleichen lokal (deterministisch).
+	if not match_active or mode != "vs" or str(summary.get("result", "")) not in ["victory", "defeat"]:
+		return
 	if role == ROLE_HOST:
 		if not _is_authorized_sender():
 			return
@@ -112,7 +114,7 @@ func rpc_vs_finish(summary: Dictionary) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_coop_action(action: Dictionary) -> void:
-	if role != ROLE_HOST or not _is_authorized_sender():
+	if not coop_is_host() or not _is_authorized_sender():
 		return
 	_pending_actions.append({"peer": multiplayer.get_remote_sender_id(), "action": action})
 
@@ -164,7 +166,7 @@ func rpc_vs_snapshot(snapshot: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func rpc_coop_combat_sync(state: Dictionary, events: Array, intents: Array) -> void:
-	if role != ROLE_CLIENT:
+	if not coop_is_client():
 		return
 	coop_state = state.duplicate(true)
 	last_coop_events = events.duplicate(true)
@@ -173,17 +175,16 @@ func rpc_coop_combat_sync(state: Dictionary, events: Array, intents: Array) -> v
 
 @rpc("authority", "call_remote", "reliable")
 func rpc_coop_run_sync(run: Dictionary) -> void:
-	if role != ROLE_CLIENT:
+	if not coop_is_client():
 		return
 	if run.is_empty():
 		return
 	Game.run = run.duplicate(true)
-	Game.has_run = true
 	coop_run_synced.emit(Game.run)
 
 @rpc("authority", "call_remote", "reliable")
 func rpc_screen_change(screen: String, payload: Dictionary) -> void:
-	if role != ROLE_CLIENT:
+	if not coop_is_client():
 		return
 	remote_screen_change.emit(screen, payload.duplicate(true))
 
@@ -311,7 +312,7 @@ func report_progress() -> void:
 	_send_snapshot(_my_summary("running"))
 
 func report_finish() -> void:
-	if role == ROLE_NONE or not match_active or mode != "vs":
+	if role == ROLE_NONE or not match_active or mode != "vs" or peer_lost:
 		return
 	var result := str(Game.last_run_result)
 	if result.is_empty():
@@ -396,7 +397,7 @@ func coop_is_host() -> bool:
 	return coop_remote() and role == ROLE_HOST
 
 func coop_request(action: Dictionary) -> void:
-	if role != ROLE_CLIENT or not match_active:
+	if not coop_is_client() or peer_lost:
 		return
 	rpc_id(1, "rpc_coop_action", action)
 

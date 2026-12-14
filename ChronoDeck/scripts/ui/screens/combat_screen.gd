@@ -473,6 +473,14 @@ func _on_card_clicked(widget: CardWidget) -> void:
 			w["sprite"].modulate = Color(1.2, 1.2, 1.1)
 	Audio.play_sfx("hover")
 
+func _alive_enemy_indices() -> Array[int]:
+	var alive: Array[int] = []
+	var enemies: Array = _state().get("enemies", [])
+	for i in enemies.size():
+		if int(enemies[i]["hp"]) > 0:
+			alive.append(i)
+	return alive
+
 func _on_enemy_clicked(index: int) -> void:
 	if selected_card == null:
 		return
