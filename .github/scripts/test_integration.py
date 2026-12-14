@@ -10,6 +10,7 @@ import time
 ERRORS = re.compile(r"(?:^|\s)(?:SCRIPT ERROR|ERROR|FATAL):", re.M)
 GODOT = str(Path(sys.argv[1]).resolve())
 TUNNEL = "--tunnel" in sys.argv[2:]
+TLS = "--tls" in sys.argv[2:]
 BACKEND = ["tunnel"] if TUNNEL else []
 GRAPHICAL = "--graphical" in sys.argv[2:]
 BASE = [GODOT, *([] if GRAPHICAL else ["--headless"]), "--path", "ChronoDeck", "res://tests/smoke.tscn"]
@@ -28,6 +29,7 @@ def run(mode):
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         processes = []
+        relay = None
         try:
             if mode == "solo":
                 processes.append(launch(tmp, "solo"))
@@ -44,10 +46,30 @@ def run(mode):
                     time.sleep(0.05)
                 if not (re.fullmatch(r"[a-z0-9-]{1,63}", port) if TUNNEL else port.isdigit()):
                     raise RuntimeError(f"{mode}: Host hat keinen Port gemeldet")
-                processes.append(launch(tmp, "guest", "guest", mode, port, *BACKEND))
+                if TLS:
+                    cert, key = tmp / "cert.pem", tmp / "key.pem"
+                    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                                    "-days", "1", "-subj", "/CN=localhost",
+                                    "-addext", "subjectAltName=DNS:localhost", "-out", str(cert),
+                                    "-keyout", str(key)], check=True, capture_output=True)
+                    relay_ready = tmp / "relay-port"
+                    relay = subprocess.Popen([sys.executable, str(Path(__file__).with_name("tls_relay.py")),
+                                              port, str(cert), str(key), str(relay_ready)])
+                    deadline = time.monotonic() + 5
+                    while not relay_ready.exists() and relay.poll() is None and time.monotonic() < deadline:
+                        time.sleep(0.05)
+                    if not relay_ready.exists():
+                        raise RuntimeError("Lokaler TLS-Relay wurde nicht bereit")
+                    port = relay_ready.read_text().strip()
+                    processes.append(launch(tmp, "guest", "guest", mode, port, str(cert)))
+                else:
+                    processes.append(launch(tmp, "guest", "guest", mode, port, *BACKEND))
             for proc, _ in reversed(processes):
                 proc.wait(timeout=65 if TUNNEL else 30)
         finally:
+            if relay is not None:
+                relay.terminate()
+                relay.wait(timeout=5)
             for proc, log in processes:
                 if proc.poll() is None:
                     proc.kill()
@@ -63,7 +85,7 @@ def run(mode):
                    for proc, log in processes)
 
 
-modes = (("coop", "vs") if TUNNEL else ("solo",) if GRAPHICAL else ("solo", "reject", "coop", "vs"))
+modes = (("coop", "vs") if TUNNEL or TLS else ("solo",) if GRAPHICAL else ("solo", "reject", "coop", "vs"))
 results = []
 for mode in modes:
     try:

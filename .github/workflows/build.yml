@@ -48,6 +48,9 @@ jobs:
       - name: Spielabläufe und Multiplayer (Loopback)
         if: ${{ !cancelled() && steps.import.outcome == 'success' }}
         run: python3 .github/scripts/test_integration.py ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+      - name: Koop und VS über lokalen TLS-Relay mit Zertifikatsprüfung
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
+        run: python3 .github/scripts/test_integration.py ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --tls
 
       - name: Grafischer Spieltest (Xvfb, Vulkan-Softwaretreiber)
         run: |

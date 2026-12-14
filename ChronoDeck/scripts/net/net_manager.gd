@@ -264,9 +264,9 @@ func join_match(raw_code: String, m: String) -> bool:
 	room_code = code
 	return _connect_client(NetUtils.ws_url_for_code(code))
 
-func _connect_client(url: String) -> bool:
+func _connect_client(url: String, tls: TLSOptions = null) -> bool:
 	var peer := WebSocketMultiplayerPeer.new()
-	var err := peer.create_client(url)
+	var err := peer.create_client(url, tls)
 	if err != OK:
 		client_denied.emit("Verbindung fehlgeschlagen (Fehler %d)." % err)
 		return false

@@ -17,7 +17,7 @@ func _run() -> void:
 	elif args[0] == "host":
 		await _host(args[1], args[2], args.has("tunnel"))
 	elif args[0] == "guest":
-		await _guest(args[1], args[2], args.has("tunnel"))
+		await _guest(args[1], args[2], args[3] if args.size() > 3 else "")
 	else:
 		check(false, "Unbekannter Testmodus")
 	Net.reset()
@@ -201,7 +201,8 @@ func _host(mode: String, rendezvous: String, tunnel: bool) -> void:
 			return
 		await wait_for(func(): return disconnected[0], "VS-Gast getrennt")
 
-func _guest(mode: String, address: String, tunnel: bool) -> void:
+func _guest(mode: String, address: String, transport: String) -> void:
+	var tunnel := transport == "tunnel"
 	var observed_wrong := [false]
 	var connection_failed := [false]
 	Net.connection_lost.connect(func(_reason: String): connection_failed[0] = true)
@@ -222,6 +223,13 @@ func _guest(mode: String, address: String, tunnel: bool) -> void:
 				break
 			Net.reset()
 			await get_tree().create_timer(2.0).timeout
+	elif not transport.is_empty():
+		var certificate := X509Certificate.new()
+		if not check(certificate.load(transport) == OK, "Test-Zertifikat geladen"):
+			return
+		if not check(Net._connect_client("wss://localhost:" + address, TLSOptions.client(certificate)),
+			"Gast verbindet sich über TLS mit Zertifikatsprüfung"):
+			return
 	else:
 		if not check(Net._connect_client("ws://127.0.0.1:" + address), "Gast verbindet sich"):
 			return
