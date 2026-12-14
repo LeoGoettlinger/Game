@@ -13,7 +13,7 @@ on:
 
 env:
   GODOT_VERSION: "4.4.1"
-  GAME_VERSION: "1.2.0"
+  GAME_VERSION: "1.2.1"
   CLOUDFLARED_VERSION: "2026.11.2"
 
 jobs:
@@ -104,6 +104,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { $out -split "`n" | Select-Object -Last 12 | ForEach-Object { "::error::wix: $_" }; exit 1 }
           Pop-Location
           Move-Item "$stage\ChronoDeck-${env:GAME_VERSION}-Setup.msi" "ChronoDeck\build\windows\"
+      - name: Portable EXE und MSI-Installation starten
+        shell: pwsh
+        run: |
+          $bundle = "$env:GITHUB_WORKSPACE\ChronoDeck\build\windows"
+          python .github/scripts/test_export.py "$bundle\ChronoDeck.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $msi = "$bundle\ChronoDeck-$env:GAME_VERSION-Setup.msi"
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "MSI installation failed: $($install.ExitCode)" }
+          try {
+            python .github/scripts/test_export.py "$env:ProgramFiles\ChronoDeck\ChronoDeck.exe"
+            if ($LASTEXITCODE -ne 0) { throw "Installed EXE smoke failed" }
+          } finally {
+            $remove = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
+            if ($remove.ExitCode -ne 0) { throw "MSI uninstall failed: $($remove.ExitCode)" }
+          }
       - name: Artefakte hochladen
         uses: actions/upload-artifact@v4
         with:
@@ -154,6 +170,13 @@ jobs:
       - name: DMG erstellen
         run: |
           hdiutil create -volname "ChronoDeck" -srcfolder ChronoDeck/build/macos/ChronoDeck.app -ov -format UDZO "ChronoDeck/build/macos/ChronoDeck-${GAME_VERSION}.dmg"
+      - name: App direkt aus der gemounteten DMG starten
+        run: |
+          mount="$RUNNER_TEMP/chronodeck-dmg"
+          mkdir -p "$mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "ChronoDeck/build/macos/ChronoDeck-${GAME_VERSION}.dmg"
+          trap 'hdiutil detach "$mount"' EXIT
+          python3 .github/scripts/test_export.py "$mount/ChronoDeck.app/Contents/MacOS/ChronoDeck"
       - name: Artefakt hochladen
         uses: actions/upload-artifact@v4
         with:
@@ -196,10 +219,7 @@ jobs:
           if [ $? -ne 0 ]; then tail -12 export.log | sed 's/^/::error::/'; exit 1; fi
           chmod +x ChronoDeck/build/linux/ChronoDeck.x86_64
       - name: Linux-Export tatsächlich starten
-        run: |
-          export XDG_DATA_HOME="$RUNNER_TEMP/chronodeck-export"
-          bash .github/scripts/check_godot.sh export-smoke.log ChronoDeck/build/linux/ChronoDeck.x86_64 --headless -- --verify-export
-          grep -q 'EXPORT-SMOKE OK' export-smoke.log
+        run: python3 .github/scripts/test_export.py ./ChronoDeck/build/linux/ChronoDeck.x86_64
       - name: Echte Cloudflare-Verbindung (Coop und VS)
         if: startsWith(github.ref, 'refs/tags/v') || inputs.verify_tunnel
         run: python3 .github/scripts/test_integration.py ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --tunnel
@@ -236,6 +256,15 @@ jobs:
           flatpak-builder --force-clean --repo=repo --state-dir=. flatpak-build org.chronodeck.ChronoDeck.yaml > flatpak.log 2>&1 || { tail -15 flatpak.log | sed 's/^/::error::/'; exit 1; }
           flatpak build-bundle repo "ChronoDeck-${GAME_VERSION}.flatpak" org.chronodeck.ChronoDeck
           cp "ChronoDeck-${GAME_VERSION}.flatpak" "$GITHUB_WORKSPACE/ChronoDeck/build/linux/"
+      - name: AppImage, entpacktes DEB und installiertes Flatpak starten
+        run: |
+          dist="$GITHUB_WORKSPACE/ChronoDeck/build/linux"
+          APPIMAGE_EXTRACT_AND_RUN=1 python3 .github/scripts/test_export.py "$dist/ChronoDeck-${GAME_VERSION}-x86_64.AppImage"
+          dpkg-deb -x "$dist/chronodeck_${GAME_VERSION}_amd64.deb" "$RUNNER_TEMP/deb-smoke"
+          python3 .github/scripts/test_export.py "$RUNNER_TEMP/deb-smoke/usr/games/chronodeck"
+          flatpak install -y --user --bundle "$dist/ChronoDeck-${GAME_VERSION}.flatpak"
+          bash .github/scripts/check_godot.sh flatpak-smoke.log flatpak run org.chronodeck.ChronoDeck --headless -- --verify-export
+          grep -q 'EXPORT-SMOKE OK' flatpak-smoke.log
       - name: Artefakte hochladen
         uses: actions/upload-artifact@v4
         with:

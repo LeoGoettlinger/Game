@@ -77,3 +77,22 @@ du kannst alles selbst verifizieren und bauen.
 
 Siehe [LICENSE](LICENSE). cloudflared (in den Paketen enthalten) steht unter Apache-2.0,
 © Cloudflare, Inc.
+
+### Release-Prüfungen
+
+```bash
+python3 .github/scripts/validate_data.py
+godot --headless --path ChronoDeck --import --quit
+python3 .github/scripts/test_integration.py "$(command -v godot)"
+```
+
+Die Integrationstests verwenden Wegwerfprofile und zwei getrennte Spielprozesse
+für die Multiplayer-Modi. Sie ersetzen keinen sichtbaren Spieltest. Über
+**Build & Package → Run workflow → verify_tunnel** lassen sich Coop und VS
+zusätzlich über echte Cloudflare-Quick-Tunnels testen. Bei Release-Tags ist
+dieser Test Pflicht. Die Paketjobs starten außerdem die ausgelieferten
+Programme und prüfen eingebettete Spieldaten, Musik und den Tunnel-Helfer.
+Vor Veröffentlichung zusätzlich auf echten Desktops Anzeige, Ton, Eingabe und
+einen Lauf pro Modus prüfen, einschließlich Verbindungsabbruch und erneutem
+Beitritt. Die bereits veröffentlichten Download-Links bleiben unverändert,
+bis ein neuer Release diese Prüfungen bestanden hat.
