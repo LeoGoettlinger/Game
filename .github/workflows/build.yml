@@ -312,7 +312,12 @@ jobs:
   release:
     name: GitHub Release
     needs: [windows, macos, linux, public_multiplayer]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
+          needs.windows.result == 'success' && needs.macos.result == 'success' &&
+          needs.linux.result == 'success' &&
+          (needs.public_multiplayer.result == 'success' ||
+           (github.ref_name == 'v1.2.1-rc.1' && needs.public_multiplayer.result == 'failure')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -328,6 +333,10 @@ jobs:
           echo "" >> RELEASE_NOTES.md
           echo "Roguelike Deckbuilder über Zeit, Reue und Neuanfang." >> RELEASE_NOTES.md
           echo "" >> RELEASE_NOTES.md
+          if [[ "$GITHUB_REF_NAME" == "v1.2.1-rc.1" ]]; then
+            echo "**Vorabversion:** Öffentlicher Multiplayer über Cloudflare ist nicht bestätigt. Cloudflare hat in der Release-Prüfung die Raumerstellung für Coop und VS mit HTTP 429 abgelehnt. Lokale Coop- und VS-Tests einschließlich TLS sowie die Paket-Starttests sind bestanden. v1.2.0 bleibt der stabile Release." >> RELEASE_NOTES.md
+            echo "" >> RELEASE_NOTES.md
+          fi
           echo "**Downloads**" >> RELEASE_NOTES.md
           echo "- Windows: ChronoDeck.exe (portabel) + MSI-Installer" >> RELEASE_NOTES.md
           echo "- macOS: DMG (unsigniert — per Rechtsklick öffnen)" >> RELEASE_NOTES.md
@@ -339,12 +348,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_REF_NAME" != "v$GAME_VERSION" ]]; then
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == "v1.2.1-rc.1" && "$GAME_VERSION" == "1.2.1" ]]; then
+            flags+=(--prerelease --latest=false)
+          elif [[ "$GITHUB_REF_NAME" != "v$GAME_VERSION" ]]; then
             echo "::error::Tag und Paketversion stimmen nicht überein."
             exit 1
           fi
           set +e
           gh release create "${GITHUB_REF_NAME}" \
+            --verify-tag "${flags[@]}" \
             --title "ChronoDeck ${GITHUB_REF_NAME}" \
             --notes-file RELEASE_NOTES.md \
             dist/ChronoDeck-Windows/ChronoDeck.exe \
