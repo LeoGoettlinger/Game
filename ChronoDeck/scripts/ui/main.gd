@@ -23,6 +23,8 @@ func _ready() -> void:
 
 func _clear() -> void:
 	if current:
+		current.hide()
+		current.process_mode = Node.PROCESS_MODE_DISABLED
 		current.queue_free()
 		current = null
 
@@ -100,8 +102,7 @@ func show_map() -> void:
 	_coop_publish("map", {})
 
 func show_combat(node: Dictionary) -> void:
-	var is_boss := node["type"] == "boss"
-	var is_elite := node["type"] == "elite"
+	var is_boss: bool = node["type"] == "boss"
 	if is_boss:
 		Audio.play_music("boss")
 	else:

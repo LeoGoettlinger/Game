@@ -38,6 +38,8 @@ jobs:
         run: bash .github/scripts/check_godot.sh startup.log ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --quit-after 30
       - name: Headless Tests
         run: bash .github/scripts/check_godot.sh test_output.log ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd
+      - name: Spielabläufe und Multiplayer (Loopback)
+        run: python3 .github/scripts/test_integration.py ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64
 
   # --------------------------------------------------------------- Windows: EXE + MSI
   windows:
