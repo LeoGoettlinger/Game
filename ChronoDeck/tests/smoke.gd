@@ -65,6 +65,7 @@ func _solo() -> void:
 	app.start_run(true)
 	check(Game.run["seed"] == daily_seed and Game.run["daily"], "Tageslauf hat wiederholbaren Seed")
 	Game.start_new_run(12345, false)
+	Game.run["fragments"] = 2
 	app.show_map()
 	var choices: Array = Game.available_nodes()
 	if not check(not choices.is_empty(), "Karte hat einen verfügbaren Startknoten"):
@@ -75,6 +76,12 @@ func _solo() -> void:
 		return
 	var combat: Control = app.current
 	check(not combat.engine.get_state()["enemies"].is_empty(), "Kampf zeigt Gegner")
+	var energy: int = combat.engine.get_state()["player"]["energy"]
+	key(KEY_1)
+	check(combat.engine.get_state()["player"]["energy"] < energy, "Karte per Tastatur gespielt")
+	key(KEY_R)
+	check(combat.engine.get_state()["player"]["energy"] == energy and combat.engine.get_state()["fragments"] == 1,
+		"R stellt den Zug wieder her und verbraucht ein Fragment")
 	var turn: int = combat.engine.get_state()["turn"]
 	key(KEY_ENTER)
 	await get_tree().process_frame
@@ -172,6 +179,10 @@ func _guest(mode: String, address: String, tunnel: bool) -> void:
 			return
 		check(Game.run["gold"] == 73, "Host-Lauf synchronisiert")
 		check(app.current.has_method("_on_net_coop_sync") and app.current.get("engine") == null, "Coop-Gast öffnet gespiegelten Kampf")
+		var initial_energy: int = Net.coop_state["player"]["energy"]
+		Net.coop_request_play_card(0, 0)
+		if not await wait_for(func(): return Net.coop_state["player"]["energy"] < initial_energy, "Coop-Gast spielt Karte auf dem Host"):
+			return
 		var old_turn: int = Net.coop_state["turn"]
 		Net.coop_request_end_turn()
 		await wait_for(func(): return int(Net.coop_state.get("turn", 0)) > old_turn, "Coop-Gast beendet Zug auf dem Host")

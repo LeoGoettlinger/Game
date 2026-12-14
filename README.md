@@ -89,8 +89,8 @@ python3 .github/scripts/test_integration.py "$(command -v godot)"
 Die Integrationstests verwenden Wegwerfprofile und zwei getrennte Spielprozesse
 für die Multiplayer-Modi. Sie ersetzen keinen sichtbaren Spieltest. Über
 **Build & Package → Run workflow → verify_tunnel** lassen sich Coop und VS
-zusätzlich über echte Cloudflare-Quick-Tunnels testen. Bei Release-Tags ist
-dieser Test Pflicht. Die Paketjobs starten außerdem die ausgelieferten
+zusätzlich über echte Cloudflare-Quick-Tunnels testen. Der Paket-Workflow
+führt ihn bei Pushes aus; bei Release-Tags ist er Pflicht. Die Paketjobs starten außerdem die ausgelieferten
 Programme und prüfen eingebettete Spieldaten, Musik und den Tunnel-Helfer.
 Vor Veröffentlichung zusätzlich auf echten Desktops Anzeige, Ton, Eingabe und
 einen Lauf pro Modus prüfen, einschließlich Verbindungsabbruch und erneutem

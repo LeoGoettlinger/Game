@@ -454,6 +454,7 @@ func _process(delta: float) -> void:
 				pending_peers.erase(pid)
 				rpc_id(pid, "rpc_kicked", "Zeitüberschreitung beim Bestätigen.")
 				multiplayer.multiplayer_peer.disconnect_peer(pid)
+				peer_denied.emit(pid, "Zeitüberschreitung")
 	if match_active and coop_is_host():
 		_run_sync_timer += delta
 		if _run_sync_timer >= RUN_SYNC_INTERVAL:
@@ -469,7 +470,9 @@ func _on_peer_disconnected(pid: int) -> void:
 	if role == ROLE_HOST:
 		var was_authorized := authorized_peers.has(pid)
 		authorized_peers.erase(pid)
-		pending_peers.erase(pid)
+		var was_pending := pending_peers.erase(pid)
+		if was_pending:
+			peer_denied.emit(pid, "Verbindung getrennt")
 		if was_authorized:
 			peer_lost = match_active
 			connection_lost.emit("Der Gast hat die Verbindung getrennt.")

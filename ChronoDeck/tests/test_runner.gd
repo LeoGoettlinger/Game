@@ -14,6 +14,7 @@ func _initialize() -> void:
 	test_block_absorbs()
 	test_poison_ticks()
 	test_rewind()
+	test_free_rewind_once()
 	test_fragment_scaling()
 	test_repeat_last()
 	test_victory()
@@ -161,6 +162,16 @@ func test_rewind() -> void:
 	eq(int(s["player"]["energy"]), 3, "Energie restauriert")
 	eq(int(s["fragments"]), 2, "1 Fragment verbraucht")
 	eq(s["hand"].size(), 5, "Hand restauriert")
+
+func test_free_rewind_once() -> void:
+	var e := CombatEngine.new()
+	e.new_combat(_player(80, 1), _deck(["strike", "guard"]), ["chronos_watch"], ["clockwork_imp"], 42)
+	e.start()
+	eq(e.rewind_cost(), 0, "Chronos-Uhr: erstes Zurückspulen gratis")
+	ok(e.rewind(), "Chronos-Uhr: gratis zurückgespult")
+	eq(e.rewind_cost(), 1, "Chronos-Uhr: zweites Zurückspulen kostet ein Fragment")
+	ok(e.rewind(), "Chronos-Uhr: danach Fragment bezahlt")
+	ok(not e.can_rewind(), "Chronos-Uhr: Snapshot setzt Gratisbonus nicht zurück")
 
 func test_fragment_scaling() -> void:
 	print("[Fragment-Skalierung]")

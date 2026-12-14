@@ -220,9 +220,6 @@ jobs:
           chmod +x ChronoDeck/build/linux/ChronoDeck.x86_64
       - name: Linux-Export tatsächlich starten
         run: python3 .github/scripts/test_export.py ./ChronoDeck/build/linux/ChronoDeck.x86_64
-      - name: Echte Cloudflare-Verbindung (Coop und VS)
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.verify_tunnel
-        run: python3 .github/scripts/test_integration.py ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --tunnel
       - name: AppImage bauen
         run: |
           curl -fSL --retry 3 -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
@@ -272,6 +269,10 @@ jobs:
           path: ChronoDeck/build/linux/
           retention-days: 90
 
+      - name: Echte Cloudflare-Verbindung (Coop und VS)
+        if: github.event_name == 'push' || inputs.verify_tunnel
+        run: python3 .github/scripts/test_integration.py ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --tunnel
+
   # --------------------------------------------------------------- Release (nur bei Tags v*)
   release:
     name: GitHub Release
@@ -303,6 +304,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ "$GITHUB_REF_NAME" != "v$GAME_VERSION" ]]; then
+            echo "::error::Tag und Paketversion stimmen nicht überein."
+            exit 1
+          fi
           set +e
           gh release create "${GITHUB_REF_NAME}" \
             --title "ChronoDeck ${GITHUB_REF_NAME}" \
