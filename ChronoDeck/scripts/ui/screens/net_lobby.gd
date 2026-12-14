@@ -214,8 +214,8 @@ func _mode_tile(parent: Control, pos: Vector2, title: String, desc: String, acce
 
 func _start_tunnel() -> void:
 	_show_view(View.HOST_WAIT)
-	Net.host_match(_mode)
 	_set_status("Öffne Cloudflare-Tunnel …")
+	Net.host_match(_mode)
 
 # ================================================================ VIEW: HOST WAIT (Raumcode + Pairing)
 func _build_host_wait() -> void:

@@ -49,7 +49,7 @@ Alle Pakete enthalten cloudflared bereits — Multiplayer funktioniert out-of-th
 # Assets neu generieren (Pillow nötig)
 python3 ChronoDeck/tools/generate_assets.py
 
-# Tests headless ausführen (Godot 4.3)
+# Tests headless ausführen (Godot 4.4.1)
 godot --headless --path ChronoDeck --import --quit   # einmal, baut Klassen-Cache
 godot --headless --path ChronoDeck --script res://tests/test_runner.gd
 

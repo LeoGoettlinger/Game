@@ -25,7 +25,7 @@ var _stderr: FileAccess = null
 var _port: int = 0
 var _elapsed: float = 0.0
 var _ready_emitted: bool = false
-var _buffer: String = ""
+var _buffers: Array[String] = ["", ""]
 
 ## Pfad zur cloudflared-Binary (extrahiert nach user://, falls gebündelt).
 static func bundled_rel_path() -> String:
@@ -91,7 +91,7 @@ func start(port: int) -> void:
 	_port = port
 	_elapsed = 0.0
 	_ready_emitted = false
-	_buffer = ""
+	_buffers = ["", ""]
 	var exe := ensure_binary()
 	if exe.is_empty():
 		tunnel_failed.emit("cloudflared wurde nicht gefunden.\nDas gebündelte Binary fehlt und es ist keine System-Installation vorhanden.")
@@ -109,7 +109,7 @@ func start(port: int) -> void:
 
 func stop() -> void:
 	set_process(false)
-	if _pid > 0:
+	if _pid > 0 and OS.is_process_running(_pid):
 		OS.kill(_pid)
 	_pid = -1
 	_stdout = null
@@ -118,33 +118,27 @@ func stop() -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	_drain_pipes()
-	if _ready_emitted:
-		# Weiterhin Log-Zeilen anbieten (Diagnose), aber nicht mehr blockieren.
-		return
-	if _elapsed > TUNNEL_URL_TIMEOUT:
-		_ready_emitted = true
+	if not OS.is_process_running(_pid):
+		stop()
+		tunnel_failed.emit("cloudflared wurde unerwartet beendet.")
+	elif not _ready_emitted and _elapsed > TUNNEL_URL_TIMEOUT:
+		stop()
 		tunnel_failed.emit("Timeout beim Aufbau des Cloudflare-Tunnels.\nPrüfe deine Internetverbindung.")
 
 func _drain_pipes() -> void:
-	for stream in [_stdout, _stderr]:
-		var f: FileAccess = stream
-		if f == null:
+	var streams: Array[FileAccess] = [_stdout, _stderr]
+	for i in streams.size():
+		var stream := streams[i]
+		if stream == null:
 			continue
-		while f.get_position() < f.get_length() or f.is_open():
-			var available := f.get_length() - f.get_position()
-			if available <= 0:
-				break
-			var chunk := f.get_buffer(available).get_string_from_utf8()
-			if chunk.is_empty():
-				break
-			_buffer += chunk
-			var idx := _buffer.find("\n")
-			while idx >= 0:
-				var line := _buffer.substr(0, idx).strip_edges()
-				_buffer = _buffer.substr(idx + 1)
-				_handle_line(line)
-				idx = _buffer.find("\n")
-			break
+		var available := mini(stream.get_length(), 65536)
+		if available <= 0:
+			continue
+		_buffers[i] += stream.get_buffer(available).get_string_from_utf8()
+		var lines := _buffers[i].split("\n")
+		_buffers[i] = lines[lines.size() - 1].right(65536)
+		for j in lines.size() - 1:
+			_handle_line(lines[j].strip_edges())
 
 func _handle_line(line: String) -> void:
 	if line.is_empty():

@@ -80,8 +80,8 @@ func _on_net_connection_lost(reason: String) -> void:
 
 func _coop_publish(screen: String, payload: Dictionary) -> void:
 	if Net.coop_is_host():
-		Net.coop_publish_screen(screen, payload)
 		Net.coop_publish_run()
+		Net.coop_publish_screen(screen, payload)
 
 func start_run(daily: bool = false) -> void:
 	var seed := 0
@@ -108,8 +108,8 @@ func show_combat(node: Dictionary) -> void:
 		Audio.play_music("combat")
 	var s := CombatScreen.new()
 	s.setup(node)
-	_show(s)
 	_coop_publish("combat", node)
+	_show(s)
 
 func show_reward(node: Dictionary) -> void:
 	var s := RewardScreen.new()
