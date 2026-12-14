@@ -38,12 +38,15 @@ jobs:
           curl -fSL --retry 3 -o .godot-cache/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           cd .godot-cache && unzip -oq godot.zip && rm godot.zip && chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
       - name: Import-Check (inkl. Skriptfehler)
+        id: import
         run: bash .github/scripts/check_godot.sh import_output.log ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit
       - name: Spiel starten
         run: bash .github/scripts/check_godot.sh startup.log ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --quit-after 30
       - name: Headless Tests
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
         run: bash .github/scripts/check_godot.sh test_output.log ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd
       - name: Spielabläufe und Multiplayer (Loopback)
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
         run: python3 .github/scripts/test_integration.py ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64
 
   # --------------------------------------------------------------- Windows: EXE + MSI
