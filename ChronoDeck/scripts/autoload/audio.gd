@@ -87,3 +87,11 @@ func duck_music(_seconds: float = 0.5) -> void:
 
 func unduck_music() -> void:
 	_set_bus_db("Music", float(Game.profile.get("volume_music", 0.8)))
+
+func music_playing() -> bool:
+	return _music_player.playing
+
+func stop_all() -> void:
+	stop_music()
+	for player in _sfx_players:
+		player.stop()

@@ -21,6 +21,9 @@ func _run() -> void:
 	else:
 		check(false, "Unbekannter Testmodus")
 	Net.reset()
+	if DisplayServer.get_name() != "headless":
+		Audio.stop_all()
+		await get_tree().create_timer(0.3).timeout
 	await get_tree().process_frame
 	get_tree().quit(1 if failed else 0)
 
@@ -42,9 +45,31 @@ func key(code: Key) -> void:
 	event.pressed = true
 	get_viewport().push_input(event)
 
+func capture(name: String) -> void:
+	var directory := OS.get_environment("CHRONODECK_SCREENSHOTS")
+	if directory.is_empty():
+		return
+	await get_tree().create_timer(0.4).timeout
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	if not check(not image.is_empty(), "Gerenderter Bildschirm: " + name):
+		return
+	var background := image.get_pixel(0, 0)
+	var variation := false
+	for x in range(0, image.get_width(), 24):
+		for y in range(0, image.get_height(), 24):
+			if not image.get_pixel(x, y).is_equal_approx(background):
+				variation = true
+				break
+	check(variation, "Bildschirm ist kein einfarbiges Bild: " + name)
+	check(image.save_png(directory.path_join(name + ".png")) == OK, "Screenshot gespeichert: " + name)
+
 func _solo() -> void:
 	if not check(is_instance_valid(app.current), "Hauptmenü geladen"):
 		return
+	await capture("01-menu")
+	if DisplayServer.get_name() != "headless":
+		check(Audio.music_playing(), "Menümusik läuft im grafischen Client")
 	app.current._toggle_settings()
 	await get_tree().process_frame
 	var toggle: CheckBox
@@ -67,6 +92,7 @@ func _solo() -> void:
 	Game.start_new_run(12345, false)
 	Game.run["fragments"] = 2
 	app.show_map()
+	await capture("02-karte")
 	var choices: Array = Game.available_nodes()
 	if not check(not choices.is_empty(), "Karte hat einen verfügbaren Startknoten"):
 		return
@@ -74,6 +100,7 @@ func _solo() -> void:
 	await get_tree().process_frame
 	if not check(app.current.get("engine") != null, "Startknoten öffnet Kampf"):
 		return
+	await capture("03-kampf")
 	var combat: Control = app.current
 	check(not combat.engine.get_state()["enemies"].is_empty(), "Kampf zeigt Gegner")
 	var energy: int = combat.engine.get_state()["player"]["energy"]
@@ -88,6 +115,7 @@ func _solo() -> void:
 	check(combat.engine.get_state()["turn"] == turn + 1, "Enter beendet den Kampfzug")
 	app.show_reward({"type": "combat"})
 	await get_tree().process_frame
+	await capture("04-belohnung")
 	var deck_before: int = Game.run["deck"].size()
 	key(KEY_1)
 	check(Game.run["deck"].size() == deck_before + 1, "Belohnung per Tastatur ins Deck gelegt")
@@ -146,6 +174,14 @@ func _host(mode: String, rendezvous: String, tunnel: bool) -> void:
 	check(not Net.match_active, "Start vor Bestätigung verweigert")
 	Net.approve_peer(pid, "falsch")
 	check(Net.pending_peers[pid]["attempts"] == 2, "Falscher Code zählt als Fehlversuch")
+	if mode == "reject":
+		Net.approve_peer(pid, "falsch")
+		Net.approve_peer(pid, "falsch")
+		check(not Net.pending_peers.has(pid) and not Net.has_authorized_guest(), "Dritter Fehlversuch schließt Pairing ohne Freigabe")
+		await get_tree().create_timer(0.4).timeout
+		Net.reset()
+		check(Net._listen_local(), "Host kann nach Reset einen neuen Raum öffnen")
+		return
 	Net.approve_peer(pid, Net.pending_peers[pid]["code"])
 	Net.start_match()
 	check(Net.match_active and Game.run["seed"] == Net.seed, "Host startet gemeinsamen Seed")
@@ -168,6 +204,7 @@ func _host(mode: String, rendezvous: String, tunnel: bool) -> void:
 func _guest(mode: String, address: String, tunnel: bool) -> void:
 	var observed_wrong := [false]
 	var connection_failed := [false]
+	Net.connection_lost.connect(func(_reason: String): connection_failed[0] = true)
 	Net.client_denied.connect(func(reason: String):
 		connection_failed[0] = true
 		print("Gast-Verbindungsdiagnose: " + reason.replace(address, "[Adresse]")))
@@ -188,6 +225,12 @@ func _guest(mode: String, address: String, tunnel: bool) -> void:
 	else:
 		if not check(Net._connect_client("ws://127.0.0.1:" + address), "Gast verbindet sich"):
 			return
+	if mode == "reject":
+		await wait_for(func(): return connection_failed[0] or Net.role != Net.ROLE_CLIENT,
+			"Abgelehnter Gast wird getrennt")
+		check(not Net.match_active and not Net.client_authorized and Net.coop_state.is_empty(),
+			"Abgelehnter Gast erhält keinen Spielzustand")
+		return
 	if not await wait_for(func(): return Net.match_active, "Gast erhält Match-Start"):
 		return
 	check(NetUtils.is_valid_pairing_code(Net.my_pairing_code), "Gast empfängt vierstelligen Code")

@@ -11,7 +11,8 @@ ERRORS = re.compile(r"(?:^|\s)(?:SCRIPT ERROR|ERROR|FATAL):", re.M)
 GODOT = str(Path(sys.argv[1]).resolve())
 TUNNEL = "--tunnel" in sys.argv[2:]
 BACKEND = ["tunnel"] if TUNNEL else []
-BASE = [GODOT, "--headless", "--path", "ChronoDeck", "res://tests/smoke.tscn"]
+GRAPHICAL = "--graphical" in sys.argv[2:]
+BASE = [GODOT, *([] if GRAPHICAL else ["--headless"]), "--path", "ChronoDeck", "res://tests/smoke.tscn"]
 
 
 def launch(tmp, name, *args):
@@ -62,5 +63,12 @@ def run(mode):
                    for proc, log in processes)
 
 
-results = [run(mode) for mode in (("coop", "vs") if TUNNEL else ("solo", "coop", "vs"))]
+modes = (("coop", "vs") if TUNNEL else ("solo",) if GRAPHICAL else ("solo", "reject", "coop", "vs"))
+results = []
+for mode in modes:
+    try:
+        results.append(run(mode))
+    except (RuntimeError, subprocess.TimeoutExpired) as failure:
+        print(f"::error::{mode}: {failure}")
+        results.append(False)
 sys.exit(0 if all(results) else 1)

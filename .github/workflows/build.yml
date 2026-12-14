@@ -49,6 +49,23 @@ jobs:
         if: ${{ !cancelled() && steps.import.outcome == 'success' }}
         run: python3 .github/scripts/test_integration.py ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64
 
+      - name: Grafischer Spieltest (Xvfb, Vulkan-Softwaretreiber)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb mesa-vulkan-drivers pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=chronodeck
+          pactl set-default-sink chronodeck
+          export CHRONODECK_SCREENSHOTS="$RUNNER_TEMP/chronodeck-screens"
+          mkdir -p "$CHRONODECK_SCREENSHOTS"
+          xvfb-run -a python3 .github/scripts/test_integration.py ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --graphical
+      - name: Screenshots hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChronoDeck-Screenshots
+          path: ${{ runner.temp }}/chronodeck-screens/*.png
+
   # --------------------------------------------------------------- Windows: EXE + MSI
   windows:
     name: Windows (EXE + MSI)
@@ -269,14 +286,29 @@ jobs:
           path: ChronoDeck/build/linux/
           retention-days: 90
 
-      - name: Echte Cloudflare-Verbindung (Coop und VS)
-        if: github.event_name == 'push' || inputs.verify_tunnel
+  public_multiplayer:
+    name: Multiplayer über öffentliche Raumcodes
+    if: github.event_name == 'push' || inputs.verify_tunnel
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot und cloudflared bereitstellen
+        run: |
+          curl -fSL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -oq godot.zip
+          mkdir -p ChronoDeck/bundled/cloudflared/linux
+          curl -fSL --retry 3 -o ChronoDeck/bundled/cloudflared/linux/cloudflared "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64"
+          chmod +x ChronoDeck/bundled/cloudflared/linux/cloudflared
+      - name: Projekt importieren
+        run: bash .github/scripts/check_godot.sh import_output.log ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit
+      - name: Coop und VS über Cloudflare
         run: python3 .github/scripts/test_integration.py ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --tunnel
 
   # --------------------------------------------------------------- Release (nur bei Tags v*)
   release:
     name: GitHub Release
-    needs: [windows, macos, linux]
+    needs: [windows, macos, linux, public_multiplayer]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
