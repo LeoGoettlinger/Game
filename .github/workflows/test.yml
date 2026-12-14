@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 env:
-  GODOT_VERSION: "4.3"
+  GODOT_VERSION: "4.4.1"
 
 jobs:
   test:
@@ -35,28 +35,21 @@ jobs:
           curl -fSL --retry 3 -o .godot-cache/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           cd .godot-cache && unzip -oq godot.zip && rm godot.zip && chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
 
-      - name: Import-Check (Projekt lädt fehlerfrei)
-        run: |
-          set +e
-          ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit > import_output.log 2>&1
-          code=$?
-          grep -v "^$" import_output.log | head -12 | sed 's/^/::error::/'
-          exit $code
+      - name: Import-Check (inkl. Skriptfehler)
+        id: import
+        run: bash .github/scripts/check_godot.sh import_output.log ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit
+      - name: Spiel starten
+        run: bash .github/scripts/check_godot.sh startup.log ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --quit-after 30
+      - name: Headless Tests
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
+        run: bash .github/scripts/check_godot.sh test_output.log ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd
+      - name: Spielabläufe und Multiplayer (Loopback)
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
+        run: python3 .github/scripts/test_integration.py ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+      - name: Koop und VS über lokalen TLS-Relay mit Zertifikatsprüfung
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
+        run: python3 .github/scripts/test_integration.py ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --tls
 
-      - name: Headless Tests ausführen
-        id: runtests
-        run: |
-          set +e
-          ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd > test_output.log 2>&1
-          code=$?
-          cat test_output.log
-          if [ $code -ne 0 ]; then
-            echo "---- Fehlgeschlagene Assertions ----"
-            grep -E "✗|ERGEBNIS" test_output.log | sed 's/^/::error::/'
-            echo "---- Log-Kopf ----"
-            grep -v "^$" test_output.log | head -6 | sed 's/^/::error::/'
-            exit $code
-          fi
       - name: Testlog als Artefakt hochladen
         if: always()
         uses: actions/upload-artifact@v4

@@ -94,7 +94,7 @@ func _build() -> void:
 	stats.position = Vector2(0, -70)
 	stats.size = Vector2(1280, 30)
 	add_child(stats)
-	var version := UI.make_centered_label("ChronoDeck  ·  v1.2.0  ·  Ein Deckbauspiel über die Zeit", 11, Color(UI.DIM.r, UI.DIM.g, UI.DIM.b, 0.6))
+	var version := UI.make_centered_label("ChronoDeck  ·  v%s  ·  Ein Deckbauspiel über die Zeit" % ProjectSettings.get_setting("application/config/version"), 11, Color(UI.DIM.r, UI.DIM.g, UI.DIM.b, 0.6))
 	version.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	version.position = Vector2(0, -38)
 	version.size = Vector2(1280, 24)

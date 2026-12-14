@@ -450,9 +450,9 @@ func _on_card_clicked(widget: CardWidget) -> void:
 		_play_card(index, 0)
 		return
 	# Auto-Target bei genau einem lebenden Gegner
-	var alive := _alive_enemy_indices()
-	if alive.size() == 1:
-		_play_card(index, alive[0])
+	var living_targets := _alive_enemy_indices()
+	if living_targets.size() == 1:
+		_play_card(index, living_targets[0])
 		return
 	# Auswahlmodus umschalten
 	if selected_card == widget:
@@ -472,6 +472,14 @@ func _on_card_clicked(widget: CardWidget) -> void:
 		if alive:
 			w["sprite"].modulate = Color(1.2, 1.2, 1.1)
 	Audio.play_sfx("hover")
+
+func _alive_enemy_indices() -> Array[int]:
+	var alive: Array[int] = []
+	var enemies: Array = _state().get("enemies", [])
+	for i in enemies.size():
+		if int(enemies[i]["hp"]) > 0:
+			alive.append(i)
+	return alive
 
 func _on_enemy_clicked(index: int) -> void:
 	if selected_card == null:

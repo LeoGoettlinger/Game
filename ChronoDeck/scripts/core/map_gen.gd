@@ -105,10 +105,12 @@ static func available_nodes(map: Dictionary, completed_ids: Array) -> Array:
 			if int(n["floor"]) == 0:
 				result.append(int(n["id"]))
 		return result
+	# Der Pfad setzt am zuletzt abgeschlossenen Knoten fort, nicht an alten Abzweigen.
+	var last_id := int(completed_ids.back())
 	for e in map["edges"]:
 		var from_id := int(e[0])
 		var to_id := int(e[1])
-		if from_id in completed_ids and not (to_id in completed_ids):
+		if from_id == last_id and not (to_id in completed_ids):
 			if not (to_id in result):
 				result.append(to_id)
 	return result

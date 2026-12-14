@@ -36,7 +36,7 @@ func _build() -> void:
 
 	# Elite: Relikt-Belohnung automatisch gewähren und anzeigen
 	if node.get("type") == "elite":
-		var relic_id := Game.random_unowned_relic()
+		var relic_id := "" if Net.coop_is_client() else Game.random_unowned_relic()
 		var relic_box := HBoxContainer.new()
 		relic_box.position = Vector2(440, 208)
 		relic_box.size = Vector2(400, 44)
@@ -96,7 +96,7 @@ func _draw_card_options(count: int) -> Array:
 	return options
 
 func _on_card_picked(widget: CardWidget, card_id: String) -> void:
-	if _picked:
+	if _picked or Net.coop_is_client():
 		return
 	_picked = true
 	Game.add_card_to_deck(card_id, false)
@@ -113,7 +113,7 @@ func _finish_delayed(delay: float) -> void:
 	get_parent().show_map()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _picked:
+	if _picked or Net.coop_is_client():
 		return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return

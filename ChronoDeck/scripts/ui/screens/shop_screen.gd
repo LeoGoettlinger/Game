@@ -76,7 +76,7 @@ func _build() -> void:
 	services.alignment = BoxContainer.ALIGNMENT_CENTER
 	services.add_theme_constant_override("separation", 18)
 	add_child(services)
-	services.add_child(_make_service("Heile 30% LP\n(%d Gold)" % HEAL_PRICE, "regen", UI.GREEN, _buy_heal))
+	services.add_child(_make_service("Heile 30%% LP\n(%d Gold)" % HEAL_PRICE, "regen", UI.GREEN, _buy_heal))
 	services.add_child(_make_service("Entferne 1 Karte\n(%d Gold)" % REMOVE_PRICE, "cross", UI.CRIMSON, _buy_remove))
 	# Relikt
 	if _relic_stock != "":

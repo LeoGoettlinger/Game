@@ -20,9 +20,39 @@ func _ready() -> void:
 	Net.remote_screen_change.connect(_on_remote_screen)
 	Net.connection_lost.connect(_on_net_connection_lost)
 	show_menu()
+	if OS.get_cmdline_user_args().has("--verify-export"):
+		_verify_export.call_deferred()
+
+# Prüft tatsächlich eingebettete Daten, Audio und den Tunnel-Helfer im Export.
+func _verify_export() -> void:
+	var ready := not DataStore.cards().is_empty() and not DataStore.enemies().is_empty() \
+		and not DataStore.relics().is_empty() and not DataStore.events().is_empty() \
+		and not DataStore.meta_trees().is_empty() and ResourceLoader.exists("res://assets/audio/music_menu.wav")
+	if not ready:
+		push_error("Export: Spieldaten oder Musik fehlen.")
+		get_tree().quit(1)
+		return
+	var binary := CloudflaredTunnel.ensure_binary()
+	if binary.is_empty() or OS.execute(ProjectSettings.globalize_path(binary), PackedStringArray(["--version"])) != 0:
+		push_error("Export: Gebündelter Tunnel-Helfer fehlt oder läuft nicht.")
+		get_tree().quit(1)
+		return
+	Game.start_new_run(12345, false)
+	show_map()
+	var nodes := Game.available_nodes()
+	if nodes.is_empty():
+		push_error("Export: Kein Kartenknoten verfügbar.")
+		get_tree().quit(1)
+		return
+	show_combat(Game.enter_node(nodes[0]))
+	await get_tree().process_frame
+	print("EXPORT-SMOKE OK")
+	get_tree().quit()
 
 func _clear() -> void:
 	if current:
+		current.hide()
+		current.process_mode = Node.PROCESS_MODE_DISABLED
 		current.queue_free()
 		current = null
 
@@ -35,6 +65,8 @@ func _show(screen: Control) -> void:
 	UI.tween_in(screen, 0.3)
 
 func show_menu() -> void:
+	if Net.role != Net.ROLE_NONE:
+		Net.reset()
 	Game.has_run = false
 	Audio.play_music("menu")
 	_show(MenuScreen.new())
@@ -80,10 +112,12 @@ func _on_net_connection_lost(reason: String) -> void:
 
 func _coop_publish(screen: String, payload: Dictionary) -> void:
 	if Net.coop_is_host():
-		Net.coop_publish_screen(screen, payload)
 		Net.coop_publish_run()
+		Net.coop_publish_screen(screen, payload)
 
 func start_run(daily: bool = false) -> void:
+	if Net.role != Net.ROLE_NONE:
+		Net.reset()
 	var seed := 0
 	if daily:
 		# Täglicher Lauf: Seed aus heutigem Datum
@@ -100,36 +134,51 @@ func show_map() -> void:
 	_coop_publish("map", {})
 
 func show_combat(node: Dictionary) -> void:
-	var is_boss := node["type"] == "boss"
-	var is_elite := node["type"] == "elite"
+	var is_boss: bool = node["type"] == "boss"
 	if is_boss:
 		Audio.play_music("boss")
 	else:
 		Audio.play_music("combat")
 	var s := CombatScreen.new()
 	s.setup(node)
-	_show(s)
 	_coop_publish("combat", node)
+	_show(s)
 
 func show_reward(node: Dictionary) -> void:
 	var s := RewardScreen.new()
 	s.setup(node)
 	_show(s)
+	_lock_coop_choices()
 	_coop_publish("reward", node)
 
 func show_shop() -> void:
 	_show(ShopScreen.new())
+	_lock_coop_choices()
 	_coop_publish("shop", {})
 
 func show_rest() -> void:
 	_show(RestScreen.new())
+	_lock_coop_choices()
 	_coop_publish("rest", {})
 
 func show_event(node: Dictionary) -> void:
 	_show(EventScreen.new())
+	_lock_coop_choices()
 	_coop_publish("event", node)
 
+func _lock_coop_choices() -> void:
+	if not Net.coop_is_client():
+		return
+	for button in current.find_children("*", "BaseButton", true, false):
+		button.disabled = true
+	var hint := UI.make_centered_label("Warte auf die Entscheidung des Hosts …", 16, UI.TEAL)
+	hint.position = Vector2(320, 650)
+	hint.size = Vector2(640, 36)
+	current.add_child(hint)
+
 func show_end(result: String) -> void:
+	if Net.coop_is_client():
+		Game.has_run = false
 	if result == "victory":
 		Audio.play_music("menu")
 	else:

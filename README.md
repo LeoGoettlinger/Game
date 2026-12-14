@@ -49,7 +49,7 @@ Alle Pakete enthalten cloudflared bereits — Multiplayer funktioniert out-of-th
 # Assets neu generieren (Pillow nötig)
 python3 ChronoDeck/tools/generate_assets.py
 
-# Tests headless ausführen (Godot 4.3)
+# Tests headless ausführen (Godot 4.4.1)
 godot --headless --path ChronoDeck --import --quit   # einmal, baut Klassen-Cache
 godot --headless --path ChronoDeck --script res://tests/test_runner.gd
 
@@ -77,3 +77,22 @@ du kannst alles selbst verifizieren und bauen.
 
 Siehe [LICENSE](LICENSE). cloudflared (in den Paketen enthalten) steht unter Apache-2.0,
 © Cloudflare, Inc.
+
+### Release-Prüfungen
+
+```bash
+python3 .github/scripts/validate_data.py
+godot --headless --path ChronoDeck --import --quit
+python3 .github/scripts/test_integration.py "$(command -v godot)"
+```
+
+Die Integrationstests verwenden Wegwerfprofile und zwei getrennte Spielprozesse
+für die Multiplayer-Modi. Sie ersetzen keinen sichtbaren Spieltest. Über
+**Build & Package → Run workflow → verify_tunnel** lassen sich Coop und VS
+zusätzlich über echte Cloudflare-Quick-Tunnels testen. Der Paket-Workflow
+führt ihn bei Pushes aus; bei Release-Tags ist er Pflicht. Die Paketjobs starten außerdem die ausgelieferten
+Programme und prüfen eingebettete Spieldaten, Musik und den Tunnel-Helfer.
+Vor Veröffentlichung zusätzlich auf echten Desktops Anzeige, Ton, Eingabe und
+einen Lauf pro Modus prüfen, einschließlich Verbindungsabbruch und erneutem
+Beitritt. Die bereits veröffentlichten Download-Links bleiben unverändert,
+bis ein neuer Release diese Prüfungen bestanden hat.

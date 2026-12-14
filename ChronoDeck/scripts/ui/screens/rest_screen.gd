@@ -42,7 +42,7 @@ func _build() -> void:
 	# Option 1: Heilen
 	var heal_panel := _make_option(
 		"LAGERFEUER",
-		"Heile 30% deiner maximalen LP\n(+%d LP)" % int(round(Game.run["max_hp"] * 0.3)),
+		"Heile 30%% deiner maximalen LP\n(+%d LP)" % int(round(Game.run["max_hp"] * 0.3)),
 		"regen", UI.GREEN, _on_heal)
 	row.add_child(heal_panel)
 	# Option 2: Aufwerten

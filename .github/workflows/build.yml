@@ -5,10 +5,15 @@ on:
     branches: ["**"]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      verify_tunnel:
+        description: Echtes Cloudflare-Pairing in Coop und VS prüfen
+        type: boolean
+        default: true
 
 env:
-  GODOT_VERSION: "4.3"
-  GAME_VERSION: "1.2.0"
+  GODOT_VERSION: "4.4.1"
+  GAME_VERSION: "1.2.1"
   CLOUDFLARED_VERSION: "2026.11.2"
 
 jobs:
@@ -32,21 +37,37 @@ jobs:
           mkdir -p .godot-cache
           curl -fSL --retry 3 -o .godot-cache/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           cd .godot-cache && unzip -oq godot.zip && rm godot.zip && chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
-      - name: Import-Check (baut Klassen-Cache)
-        run: ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit > import_output.log 2>&1; code=$?; if [ $code -ne 0 ]; then head -12 import_output.log | sed 's/^/::error::/'; exit $code; fi
+      - name: Import-Check (inkl. Skriptfehler)
+        id: import
+        run: bash .github/scripts/check_godot.sh import_output.log ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit
+      - name: Spiel starten
+        run: bash .github/scripts/check_godot.sh startup.log ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --quit-after 30
       - name: Headless Tests
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
+        run: bash .github/scripts/check_godot.sh test_output.log ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd
+      - name: Spielabläufe und Multiplayer (Loopback)
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
+        run: python3 .github/scripts/test_integration.py ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+      - name: Koop und VS über lokalen TLS-Relay mit Zertifikatsprüfung
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
+        run: python3 .github/scripts/test_integration.py ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --tls
+
+      - name: Grafischer Spieltest (Xvfb, Vulkan-Softwaretreiber)
         run: |
-          set +e
-          ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --script res://tests/test_runner.gd > test_output.log 2>&1
-          code=$?
-          cat test_output.log
-          if [ $code -ne 0 ]; then
-            echo "---- Fehlgeschlagene Assertions ----"
-            grep -E "✗|ERGEBNIS" test_output.log | sed 's/^/::error::/'
-            echo "---- Log-Kopf ----"
-            grep -v "^$" test_output.log | head -6 | sed 's/^/::error::/'
-            exit $code
-          fi
+          sudo apt-get update
+          sudo apt-get install -y xvfb mesa-vulkan-drivers pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=chronodeck
+          pactl set-default-sink chronodeck
+          export CHRONODECK_SCREENSHOTS="$RUNNER_TEMP/chronodeck-screens"
+          mkdir -p "$CHRONODECK_SCREENSHOTS"
+          xvfb-run -a python3 .github/scripts/test_integration.py ./.godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --graphical
+      - name: Screenshots hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChronoDeck-Screenshots
+          path: ${{ runner.temp }}/chronodeck-screens/*.png
 
   # --------------------------------------------------------------- Windows: EXE + MSI
   windows:
@@ -103,6 +124,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { $out -split "`n" | Select-Object -Last 12 | ForEach-Object { "::error::wix: $_" }; exit 1 }
           Pop-Location
           Move-Item "$stage\ChronoDeck-${env:GAME_VERSION}-Setup.msi" "ChronoDeck\build\windows\"
+      - name: Portable EXE und MSI-Installation starten
+        shell: pwsh
+        run: |
+          $bundle = "$env:GITHUB_WORKSPACE\ChronoDeck\build\windows"
+          python .github/scripts/test_export.py "$bundle\ChronoDeck.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $msi = "$bundle\ChronoDeck-$env:GAME_VERSION-Setup.msi"
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "MSI installation failed: $($install.ExitCode)" }
+          try {
+            python .github/scripts/test_export.py "$env:ProgramFiles\ChronoDeck\ChronoDeck.exe"
+            if ($LASTEXITCODE -ne 0) { throw "Installed EXE smoke failed" }
+          } finally {
+            $remove = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
+            if ($remove.ExitCode -ne 0) { throw "MSI uninstall failed: $($remove.ExitCode)" }
+          }
       - name: Artefakte hochladen
         uses: actions/upload-artifact@v4
         with:
@@ -153,6 +190,13 @@ jobs:
       - name: DMG erstellen
         run: |
           hdiutil create -volname "ChronoDeck" -srcfolder ChronoDeck/build/macos/ChronoDeck.app -ov -format UDZO "ChronoDeck/build/macos/ChronoDeck-${GAME_VERSION}.dmg"
+      - name: App direkt aus der gemounteten DMG starten
+        run: |
+          mount="$RUNNER_TEMP/chronodeck-dmg"
+          mkdir -p "$mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "ChronoDeck/build/macos/ChronoDeck-${GAME_VERSION}.dmg"
+          trap 'hdiutil detach "$mount"' EXIT
+          python3 .github/scripts/test_export.py "$mount/ChronoDeck.app/Contents/MacOS/ChronoDeck"
       - name: Artefakt hochladen
         uses: actions/upload-artifact@v4
         with:
@@ -194,6 +238,8 @@ jobs:
           ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --export-release "Linux/X11" "$GITHUB_WORKSPACE/ChronoDeck/build/linux/ChronoDeck.x86_64" > export.log 2>&1
           if [ $? -ne 0 ]; then tail -12 export.log | sed 's/^/::error::/'; exit 1; fi
           chmod +x ChronoDeck/build/linux/ChronoDeck.x86_64
+      - name: Linux-Export tatsächlich starten
+        run: python3 .github/scripts/test_export.py ./ChronoDeck/build/linux/ChronoDeck.x86_64
       - name: AppImage bauen
         run: |
           curl -fSL --retry 3 -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
@@ -227,6 +273,15 @@ jobs:
           flatpak-builder --force-clean --repo=repo --state-dir=. flatpak-build org.chronodeck.ChronoDeck.yaml > flatpak.log 2>&1 || { tail -15 flatpak.log | sed 's/^/::error::/'; exit 1; }
           flatpak build-bundle repo "ChronoDeck-${GAME_VERSION}.flatpak" org.chronodeck.ChronoDeck
           cp "ChronoDeck-${GAME_VERSION}.flatpak" "$GITHUB_WORKSPACE/ChronoDeck/build/linux/"
+      - name: AppImage, entpacktes DEB und installiertes Flatpak starten
+        run: |
+          dist="$GITHUB_WORKSPACE/ChronoDeck/build/linux"
+          APPIMAGE_EXTRACT_AND_RUN=1 python3 .github/scripts/test_export.py "$dist/ChronoDeck-${GAME_VERSION}-x86_64.AppImage"
+          dpkg-deb -x "$dist/chronodeck_${GAME_VERSION}_amd64.deb" "$RUNNER_TEMP/deb-smoke"
+          python3 .github/scripts/test_export.py "$RUNNER_TEMP/deb-smoke/usr/games/chronodeck"
+          flatpak install -y --user --bundle "$dist/ChronoDeck-${GAME_VERSION}.flatpak"
+          bash .github/scripts/check_godot.sh flatpak-smoke.log flatpak run org.chronodeck.ChronoDeck --headless -- --verify-export
+          grep -q 'EXPORT-SMOKE OK' flatpak-smoke.log
       - name: Artefakte hochladen
         uses: actions/upload-artifact@v4
         with:
@@ -234,10 +289,29 @@ jobs:
           path: ChronoDeck/build/linux/
           retention-days: 90
 
+  public_multiplayer:
+    name: Multiplayer über öffentliche Raumcodes
+    if: github.event_name == 'push' || inputs.verify_tunnel
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot und cloudflared bereitstellen
+        run: |
+          curl -fSL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -oq godot.zip
+          mkdir -p ChronoDeck/bundled/cloudflared/linux
+          curl -fSL --retry 3 -o ChronoDeck/bundled/cloudflared/linux/cloudflared "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64"
+          chmod +x ChronoDeck/bundled/cloudflared/linux/cloudflared
+      - name: Projekt importieren
+        run: bash .github/scripts/check_godot.sh import_output.log ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path ChronoDeck --import --quit
+      - name: Coop und VS über Cloudflare
+        run: python3 .github/scripts/test_integration.py ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --tunnel
+
   # --------------------------------------------------------------- Release (nur bei Tags v*)
   release:
     name: GitHub Release
-    needs: [windows, macos, linux]
+    needs: [windows, macos, linux, public_multiplayer]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -260,11 +334,15 @@ jobs:
           echo "- Linux: AppImage, DEB (Debian/Ubuntu), Flatpak" >> RELEASE_NOTES.md
       - name: Release-Diagnose
         run: |
-          find dist -type f | sed 's/^/::error::dist: /'
+          find dist -type f
       - name: Release erstellen und Pakete anhängen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ "$GITHUB_REF_NAME" != "v$GAME_VERSION" ]]; then
+            echo "::error::Tag und Paketversion stimmen nicht überein."
+            exit 1
+          fi
           set +e
           gh release create "${GITHUB_REF_NAME}" \
             --title "ChronoDeck ${GITHUB_REF_NAME}" \

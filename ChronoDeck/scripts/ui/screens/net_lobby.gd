@@ -35,7 +35,6 @@ func _ready() -> void:
 	Net.client_authorized_event.connect(_on_client_authorized)
 	Net.client_wrong_code.connect(_on_client_wrong_code)
 	Net.client_denied.connect(_on_client_denied)
-	Net.connection_lost.connect(_on_connection_lost)
 
 func _build_background() -> void:
 	var bg := UI.make_texture("res://assets/textures/bg_menu.png")
@@ -104,7 +103,6 @@ func _exit_tree() -> void:
 		["client_authorized_event", _on_client_authorized],
 		["client_wrong_code", _on_client_wrong_code],
 		["client_denied", _on_client_denied],
-		["connection_lost", _on_connection_lost],
 	]:
 		var sig := str(pair[0])
 		var cb: Callable = pair[1]
@@ -214,8 +212,8 @@ func _mode_tile(parent: Control, pos: Vector2, title: String, desc: String, acce
 
 func _start_tunnel() -> void:
 	_show_view(View.HOST_WAIT)
-	Net.host_match(_mode)
 	_set_status("Öffne Cloudflare-Tunnel …")
+	Net.host_match(_mode)
 
 # ================================================================ VIEW: HOST WAIT (Raumcode + Pairing)
 func _build_host_wait() -> void:
@@ -323,6 +321,15 @@ func _on_host_ready(code: String, full_url: String) -> void:
 	_set_status("Tunnel bereit · Warte auf Gast …")
 
 func _on_host_failed(reason: String) -> void:
+	_tunnel_code = ""
+	if is_instance_valid(_code_big):
+		_code_big.text = "—"
+	if is_instance_valid(_url_small):
+		_url_small.text = ""
+	if is_instance_valid(_confirm_panel):
+		_confirm_panel.hide()
+	if is_instance_valid(_start_btn):
+		_start_btn.hide()
 	_set_status(reason)
 
 func _on_pending_join(peer_id: int) -> void:
@@ -356,7 +363,13 @@ func _on_peer_authorized(peer_id: int) -> void:
 		_start_btn.visible = true
 	Audio.play_sfx("victory")
 
-func _on_peer_denied(_peer_id: int, reason: String) -> void:
+func _on_peer_denied(peer_id: int, reason: String) -> void:
+	if peer_id != _pending_peer_id:
+		return
+	_pending_peer_id = -1
+	if not Net.pending_peers.is_empty() and not Net.has_authorized_guest():
+		_on_pending_join(Net.pending_peers.keys()[0])
+		return
 	if _confirm_panel:
 		_confirm_panel.visible = false
 	_set_status("Beitritt beendet: %s. Warte auf neue Anfragen …" % reason)
@@ -462,8 +475,3 @@ func _on_client_denied(reason: String) -> void:
 	if _client_status:
 		_client_status.text = reason
 	Audio.play_sfx("defeat")
-
-func _on_connection_lost(reason: String) -> void:
-	UI.toast(self, reason, UI.CRIMSON)
-	Net.reset()
-	_root().show_menu()

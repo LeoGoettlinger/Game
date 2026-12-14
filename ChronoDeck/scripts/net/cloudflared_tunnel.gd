@@ -17,7 +17,7 @@ signal tunnel_ready(code: String, full_url: String)
 signal tunnel_failed(reason: String)
 signal tunnel_log_line(line: String)
 
-const TUNNEL_URL_TIMEOUT := 25.0
+const TUNNEL_URL_TIMEOUT := 40.0
 
 var _pid: int = -1
 var _stdout: FileAccess = null
@@ -25,7 +25,10 @@ var _stderr: FileAccess = null
 var _port: int = 0
 var _elapsed: float = 0.0
 var _ready_emitted: bool = false
-var _buffer: String = ""
+var _edge_connected := false
+var _room_code := ""
+var _last_error := ""
+var _buffers: Array[String] = ["", ""]
 
 ## Pfad zur cloudflared-Binary (extrahiert nach user://, falls gebündelt).
 static func bundled_rel_path() -> String:
@@ -91,7 +94,10 @@ func start(port: int) -> void:
 	_port = port
 	_elapsed = 0.0
 	_ready_emitted = false
-	_buffer = ""
+	_edge_connected = false
+	_room_code = ""
+	_last_error = ""
+	_buffers = ["", ""]
 	var exe := ensure_binary()
 	if exe.is_empty():
 		tunnel_failed.emit("cloudflared wurde nicht gefunden.\nDas gebündelte Binary fehlt und es ist keine System-Installation vorhanden.")
@@ -109,7 +115,7 @@ func start(port: int) -> void:
 
 func stop() -> void:
 	set_process(false)
-	if _pid > 0:
+	if _pid > 0 and OS.is_process_running(_pid):
 		OS.kill(_pid)
 	_pid = -1
 	_stdout = null
@@ -118,39 +124,45 @@ func stop() -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	_drain_pipes()
-	if _ready_emitted:
-		# Weiterhin Log-Zeilen anbieten (Diagnose), aber nicht mehr blockieren.
-		return
-	if _elapsed > TUNNEL_URL_TIMEOUT:
-		_ready_emitted = true
-		tunnel_failed.emit("Timeout beim Aufbau des Cloudflare-Tunnels.\nPrüfe deine Internetverbindung.")
+	if not OS.is_process_running(_pid):
+		stop()
+		var reason := "cloudflared wurde unerwartet beendet."
+		if _last_error.contains("status 429"):
+			reason = "Cloudflare lehnt neue Räume vorübergehend ab (HTTP 429). Bitte später erneut versuchen."
+		tunnel_failed.emit(reason + _failure_detail())
+	elif not _ready_emitted and _elapsed > TUNNEL_URL_TIMEOUT:
+		stop()
+		tunnel_failed.emit("Timeout beim Aufbau des Cloudflare-Tunnels.\nPrüfe deine Internetverbindung." + _failure_detail())
+
+func _failure_detail() -> String:
+	return "" if _last_error.is_empty() else "\ncloudflared: " + _last_error
 
 func _drain_pipes() -> void:
-	for stream in [_stdout, _stderr]:
-		var f: FileAccess = stream
-		if f == null:
+	var streams: Array[FileAccess] = [_stdout, _stderr]
+	for i in streams.size():
+		var stream := streams[i]
+		if stream == null:
 			continue
-		while f.get_position() < f.get_length() or f.is_open():
-			var available := f.get_length() - f.get_position()
-			if available <= 0:
-				break
-			var chunk := f.get_buffer(available).get_string_from_utf8()
-			if chunk.is_empty():
-				break
-			_buffer += chunk
-			var idx := _buffer.find("\n")
-			while idx >= 0:
-				var line := _buffer.substr(0, idx).strip_edges()
-				_buffer = _buffer.substr(idx + 1)
-				_handle_line(line)
-				idx = _buffer.find("\n")
-			break
+		var available := mini(stream.get_length(), 65536)
+		if available <= 0:
+			continue
+		_buffers[i] += stream.get_buffer(available).get_string_from_utf8()
+		var lines := _buffers[i].split("\n")
+		_buffers[i] = lines[lines.size() - 1].right(65536)
+		for j in lines.size() - 1:
+			_handle_line(lines[j].strip_edges())
 
 func _handle_line(line: String) -> void:
 	if line.is_empty():
 		return
 	tunnel_log_line.emit(line)
+	if line.contains(" ERR ") or line.contains("failed to request quick Tunnel") or line.contains("quick tunnel provisioning failed"):
+		_last_error = line.left(240)
 	var code := NetUtils.parse_tunnel_url_line(line)
-	if not code.is_empty() and not _ready_emitted:
+	if not code.is_empty():
+		_room_code = code
+	if line.contains("Registered tunnel connection"):
+		_edge_connected = true
+	if not _ready_emitted and _edge_connected and not _room_code.is_empty():
 		_ready_emitted = true
-		tunnel_ready.emit(code, "https://%s.trycloudflare.com" % code)
+		tunnel_ready.emit(_room_code, "https://%s.trycloudflare.com" % _room_code)

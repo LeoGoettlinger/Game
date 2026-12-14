@@ -451,9 +451,9 @@ func rewind() -> bool:
 		return false
 	var cost := rewind_cost()
 	var cur_fragments := int(state["fragments"])
-	if cost == 0:
-		state["free_rewind_used"] = true
+	var free_rewind_used: bool = state["free_rewind_used"] or cost == 0
 	state = _deep_copy(_snapshot)
+	state["free_rewind_used"] = free_rewind_used
 	state["fragments"] = cur_fragments - cost
 	events.append({"kind": "rewind", "cost": cost})
 	return true

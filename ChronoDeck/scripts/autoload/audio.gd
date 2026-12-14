@@ -43,11 +43,13 @@ func _set_bus_db(bus_name: String, linear: float) -> void:
 		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(0.001, linear)))
 
 func play_music(track: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	if _current_music == track:
 		return
 	_current_music = track
 	var path := "res://assets/audio/music_%s.wav" % track
-	if not FileAccess.file_exists(path):
+	if not ResourceLoader.exists(path):
 		_music_player.stop()
 		return
 	var stream := load(path) as AudioStreamWAV
@@ -63,8 +65,10 @@ func stop_music() -> void:
 	_music_player.stop()
 
 func play_sfx(name: String, pitch_var: float = 0.0) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	var path := "res://assets/audio/sfx_%s.wav" % name
-	if not FileAccess.file_exists(path):
+	if not ResourceLoader.exists(path):
 		return
 	var stream := load(path) as AudioStreamWAV
 	if stream == null:
@@ -83,3 +87,11 @@ func duck_music(_seconds: float = 0.5) -> void:
 
 func unduck_music() -> void:
 	_set_bus_db("Music", float(Game.profile.get("volume_music", 0.8)))
+
+func music_playing() -> bool:
+	return _music_player.playing
+
+func stop_all() -> void:
+	stop_music()
+	for player in _sfx_players:
+		player.stop()
